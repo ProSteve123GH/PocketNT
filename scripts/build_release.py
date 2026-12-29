@@ -4,18 +4,16 @@
 Usage:
     python3 scripts/build_release.py v0.2.10
 
-Takes the upstream release tag as the single command-line argument. Fetches
-the release body from upstream, triggers the fork's release.yml workflow, waits
-for it to finish, downloads the PocketNT-{version} artifact, and creates a
-matching release on the fork with the conventional (UPSTR) name and a 1:1
-copy of upstream's release body.
+Takes the upstream release tag as the single command-line argument. Triggers
+the fork's release.yml workflow (which builds the APK, fetches upstream's
+release body, and creates the GitHub release with the APK attached), waits
+for it to finish, then renames the release title to add (UPSTR) and verifies
+the release exists with at least one asset.
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
-import tempfile
 import time
 from pathlib import Path
 
@@ -28,6 +26,18 @@ def run(cmd):
     return subprocess.run(cmd, cwd=ROOT, capture_output=True, text=True)
 
 
+def release_workflow_runs():
+    """Latest release.yml runs on the fork (newest first), or [] on error."""
+    r = run(["gh", "api", f"/repos/{FORK}/actions/workflows/release.yml/runs?per_page=5"])
+    if r.returncode != 0:
+        return []
+    try:
+        data = json.loads(r.stdout)
+    except json.JSONDecodeError:
+        return []
+    return data.get("workflow_runs", []) if isinstance(data, dict) else []
+
+
 def main():
     if len(sys.argv) < 2:
         print("Usage: python3 scripts/build_release.py <tag>  (e.g. v0.2.10)")
@@ -36,27 +46,8 @@ def main():
     tag = sys.argv[1]
     version = tag.lstrip("v")
 
-    body_file = None
-    build_dir = None
-    dst_apk = None
-
     try:
-        # 3. fetch upstream release body -> temp file
-        r = run(["gh", "api", f"/repos/{UPSTREAM}/releases/tags/{tag}", "--jq", ".body"])
-        if r.returncode != 0:
-            raise RuntimeError((r.stderr or r.stdout).strip() or "failed to fetch upstream release body")
-        tf = tempfile.NamedTemporaryFile(mode="w", delete=False, suffix=".md", encoding="utf-8")
-        body_file = tf.name
-        tf.write(r.stdout)
-        tf.close()
-
-        # 4. check if release already exists on fork
-        r = run(["gh", "release", "view", tag, "-R", FORK])
-        if r.returncode == 0:
-            print(f"Release {tag} already exists on fork.")
-            return 0
-
-        # 5. ensure fork's main is up to date (warn only)
+        # ensure fork's main is up to date (warn only)
         try:
             run(["git", "fetch", "origin", "main"])
             r1 = run(["git", "rev-parse", "HEAD"])
@@ -66,22 +57,30 @@ def main():
         except Exception as e:  # noqa: BLE001
             print(f"WARNING: could not verify fork main currency: {e}")
 
-        # 6. try to enable the workflow (ignore errors)
+        # delete any existing release for the tag so the workflow creates a fresh one
+        run(["gh", "release", "delete", tag, "--yes", "-R", FORK])
+
+        # try to enable the workflow (ignore errors)
         run(["gh", "workflow", "enable", "release.yml", "-R", FORK])
 
-        # capture pre-trigger latest run id
-        pre_id = None
-        try:
-            raw = run(["gh", "api", f"/repos/{FORK}/actions/runs?per_page=1"]).stdout
-            data = json.loads(raw)
-            runs = data.get("workflow_runs", []) if isinstance(data, dict) else []
-            if runs:
-                pre_id = runs[0].get("id")
-        except Exception:  # noqa: BLE001
-            pass
+        # capture release.yml run ids that already exist before triggering
+        pre_ids = {run_info.get("id") for run_info in release_workflow_runs()}
 
-        # 7. trigger the build
-        r = run(["gh", "workflow", "run", "release.yml", "-R", FORK, "--ref", "main", "-f", f"tag={tag}"])
+        # short sha for the run title (falls back to the fork's main HEAD)
+        short_sha = ""
+        r = run(["git", "rev-parse", "--short=7", "HEAD"])
+        if r.returncode == 0 and r.stdout.strip():
+            short_sha = r.stdout.strip()
+        else:
+            r = run(["gh", "api", f"/repos/{FORK}/commits/main", "--jq", ".sha[:7]"])
+            if r.returncode == 0:
+                short_sha = r.stdout.strip()
+
+        # trigger the build
+        trigger_cmd = ["gh", "workflow", "run", "release.yml", "-R", FORK, "--ref", "main", "-f", f"tag={tag}"]
+        if short_sha:
+            trigger_cmd += ["-f", f"short_sha={short_sha}"]
+        r = run(trigger_cmd)
         if r.returncode != 0:
             print("ERROR: could not trigger workflow release.yml:")
             print((r.stderr or r.stdout).strip())
@@ -89,26 +88,26 @@ def main():
                   "and ensure workflows are enabled.")
             return 1
 
-        # 8. poll for completion (up to 45 minutes, every 30 seconds)
+        # poll release.yml runs for completion (up to 45 minutes, every 30 seconds)
         deadline = time.time() + 45 * 60
         run_id = None
         completed = False
         time.sleep(10)
         while time.time() < deadline:
             try:
-                raw = run(["gh", "api", f"/repos/{FORK}/actions/runs?per_page=1"]).stdout
-                data = json.loads(raw)
-                runs = data.get("workflow_runs", []) if isinstance(data, dict) else []
-                if runs:
-                    run_info = runs[0]
-                    rid = run_info.get("id")
-                    status = run_info.get("status")
-                    conclusion = run_info.get("conclusion")
-                    if pre_id is not None and rid == pre_id:
-                        print(".", end="", flush=True)
-                        time.sleep(30)
-                        continue
-                    run_id = rid
+                new_runs = [run_info for run_info in release_workflow_runs()
+                            if run_info.get("id") not in pre_ids
+                            and run_info.get("event") == "workflow_dispatch"]
+                new_runs.sort(key=lambda run_info: run_info.get("id") or 0)
+                tagged = [run_info for run_info in new_runs
+                          if tag in (run_info.get("display_title") or run_info.get("name") or "")]
+                picked = (tagged or new_runs)[0] if new_runs else None
+                if picked:
+                    run_id = picked.get("id")
+                    raw = run(["gh", "api", f"/repos/{FORK}/actions/runs/{run_id}"]).stdout
+                    info = json.loads(raw)
+                    status = info.get("status")
+                    conclusion = info.get("conclusion")
                     if status == "completed":
                         if conclusion != "success":
                             print()
@@ -130,72 +129,32 @@ def main():
             print("ERROR: could not determine workflow run id.")
             return 1
 
-        # 9. download the artifact
-        build_dir = f"/tmp/pnt-build-{version}"
-        if os.path.exists(build_dir):
-            shutil.rmtree(build_dir)
-        r = run(["gh", "run", "download", str(run_id), "-R", FORK, "-n", f"PocketNT-{version}", "-D", build_dir])
+        # rename release title to add (UPSTR)
+        r = run(["gh", "release", "edit", tag, "-R", FORK, "--title", f"PocketNT {version} (UPSTR)"])
         if r.returncode != 0:
-            print("ERROR: failed to download artifact:")
+            print("ERROR: failed to rename release title:")
             print((r.stderr or r.stdout).strip())
             return 1
 
-        # 10. rename/copy to /tmp/PocketNT-{version}.apk
-        src_apk = os.path.join(build_dir, f"PocketNT-{version}.apk")
-        if not os.path.exists(src_apk):
-            found = None
-            for root, _dirs, files in os.walk(build_dir):
-                for f in files:
-                    if f.endswith(".apk"):
-                        found = os.path.join(root, f)
-                        break
-                if found:
-                    break
-            if not found:
-                print(f"ERROR: PocketNT.apk not found in {build_dir}")
-                return 1
-            src_apk = found
-        dst_apk = f"/tmp/PocketNT-{version}.apk"
-        shutil.copyfile(src_apk, dst_apk)
-
-        # 11. create the release on the fork
-        r = run([
-            "gh", "release", "create", tag, dst_apk,
-            "--target", "main",
-            "--title", f"PocketNT {version} (UPSTR)",
-            "--notes-file", body_file,
-            "-R", FORK,
-        ])
-        if r.returncode != 0:
-            print("ERROR: failed to create release:")
-            print((r.stderr or r.stdout).strip())
+        # verify release exists and has at least one asset
+        r = run(["gh", "api", f"/repos/{FORK}/releases/tags/{tag}", "--jq", ".assets | length"])
+        asset_count = 0
+        if r.returncode == 0 and r.stdout.strip().isdigit():
+            asset_count = int(r.stdout.strip())
+        if asset_count < 1:
+            print(f"ERROR: release {tag} has no assets.")
             return 1
 
-        # 12. success
-        print(f"Release published: PocketNT {version} (UPSTR)")
-
-        # clean up downloaded artifacts on success
-        try:
-            shutil.rmtree(build_dir)
-        except OSError:
-            pass
-        try:
-            os.remove(dst_apk)
-        except OSError:
-            pass
-        build_dir = None
-        dst_apk = None
+        r = run(["gh", "api", f"/repos/{FORK}/releases/tags/{tag}", "--jq", ".html_url"])
+        url = r.stdout.strip() if r.returncode == 0 else ""
+        print(f"Release published: PocketNT {version} (UPSTR) with {asset_count} asset(s)")
+        if url:
+            print(f"URL: {url}")
         return 0
 
     except Exception as e:  # noqa: BLE001
         print(f"ERROR: {e}")
         return 1
-    finally:
-        if body_file:
-            try:
-                os.remove(body_file)
-            except OSError:
-                pass
 
 
 if __name__ == "__main__":
