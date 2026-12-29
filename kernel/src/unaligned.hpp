@@ -21,7 +21,7 @@ bool has_detour(u64 pc);
 // breakpoint stands in the place of its store until that is reached: not every processor stops an unaligned exclusive
 // store itself. The store is then done here, and only if the memory still holds what was loaded.
 bool run_unaligned_exclusive(ucontext_t* uc);
-// Whether pc was such a breakpoint.
+// Whether pc was such a breakpoint, or the store for which there was one.
 bool run_stopped_store(ucontext_t* uc);
 // A signal can find a thread inside a detour. This brings it back to where the translator believes it to be: at the instruction, or
 // behind it when its work is done. After a fault, the instruction is put back too: the translator may look at it.

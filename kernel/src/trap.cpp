@@ -164,7 +164,7 @@ static bool run_unaligned(ucontext_t* uc) {
         load = opc != 0, is_signed = opc > 1, wide = opc != 3;
         off = static_cast<i64>(static_cast<u64>(w >> 12 & 0x1FF) << 55) >> 55;
     } else {
-        return has_detour(m.pc) || run_unaligned_exclusive(uc) || run_unaligned_atomic(uc);
+        return has_detour(m.pc) || run_stopped_store(uc) || run_unaligned_exclusive(uc) || run_unaligned_atomic(uc);
     }
     const u64 at = (n == 31 ? m.sp : m.regs[n]) + static_cast<u64>(off), bytes = 1ull << size;
     auto& as = AddressSpace::get();

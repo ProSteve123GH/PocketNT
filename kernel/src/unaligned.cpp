@@ -142,8 +142,10 @@ bool run_unaligned_exclusive(ucontext_t* uc) {
     return true;
 }
 
-// The instruction is put back at once, whoever got here: a thread with an aligned address, whose load was the processor's
-// own, is only told that its store was not done, and finds the store in its place when it tries again.
+// A thread comes here from the breakpoint, or from the store itself: another thread may have put that back since, and there
+// are processors that stop it for its address. By then a third thread may have the breakpoint there again, which the
+// translator must not see. The instruction is put back at once, whoever got here: a thread with an aligned address, whose
+// load was the processor's own, is only told that its store was not done, and finds the store in its place when it tries again.
 bool run_stopped_store(ucontext_t* uc) {
     auto& m = uc->uc_mcontext;
     const u64 pc = m.pc;
@@ -154,9 +156,8 @@ bool run_stopped_store(ucontext_t* uc) {
         if (it == g_stores.end()) return false;
         w = it->second;
         const u32 now = word_at(pc);
-        if (now == w) return true;  // another thread has put it back meanwhile: it runs again
-        if (now != kStoreStop) return false;
-        put_word(pc, w);
+        if (now != w && now != kStoreStop) return false;  // other code has come here since
+        if (now != w) put_word(pc, w);
     }
     const u32 s = w >> 16 & 31, n = w >> 5 & 31, t = w & 31, bytes = 1u << (w >> 30);
     const u64 at = n == 31 ? u64(m.sp) : u64(m.regs[n]);
