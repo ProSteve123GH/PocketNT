@@ -5,13 +5,14 @@ import repoLinks from './plugins/repo-links';
 import software from './plugins/software';
 
 const github = 'https://github.com/everettjf/PocketNT';
+const baseUrl = process.env.POCKETNT_BASE_URL ?? '/';
 
 const config: Config = {
   title: 'PocketNT',
   tagline: 'Windows programs on Android, without a virtual machine',
   favicon: 'icon.svg',
-  url: 'https://pocketnt.com',
-  baseUrl: '/',
+  url: process.env.POCKETNT_BASE_URL ? 'https://prosteve123gh.github.io' : 'https://pocketnt.com',
+  baseUrl,
   trailingSlash: false,
   future: {v4: true},
   onBrokenLinks: 'throw',
@@ -19,7 +20,7 @@ const config: Config = {
   // The documents are plain Markdown, so that GitHub shows them as well.
   markdown: {format: 'detect', hooks: {onBrokenMarkdownLinks: 'throw', onBrokenMarkdownImages: 'throw'}},
   i18n: {defaultLocale: 'en', locales: ['en']},
-  headTags: [{tagName: 'link', attributes: {rel: 'apple-touch-icon', href: '/icon-180.png'}}],
+  headTags: [{tagName: 'link', attributes: {rel: 'apple-touch-icon', href: `${baseUrl}icon-180.png`}}],
 
   presets: [
     [

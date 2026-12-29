@@ -1,5 +1,5 @@
 name: "x64 Test"
-run-name: "Program Test (x64) • ${{ github.ref_name }} • ${{ inputs.dev_sha }}/${{ inputs.dev_run_number }} • ${{ inputs.program }}"
+run-name: "Program Test (x64) • ${{ github.ref_name }} • ${{ inputs.short_sha || github.sha }}/${{ inputs.dev_run_number }} • ${{ inputs.program }}"
 on:
   workflow_dispatch:
     inputs:
@@ -15,8 +15,12 @@ on:
         description: "Dev build run number"
         required: true
         type: string
+      short_sha:
+        description: "Short commit SHA (7 chars) for the run title"
+        required: false
+        type: string
       program:
-        description: "Program/test name (default: all guest tests)"
+        description: "Program/app name to test (from tests/programs/ or path in rootfs; default: all)"
         required: false
         default: "all"
         type: string
@@ -41,15 +45,6 @@ jobs:
     env:
       PNT_DIR: ${{ github.workspace }}/pnt
     steps:
-      - name: Set run name (short SHA)
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          short_sha="${{ inputs.dev_sha }}"
-          short_sha="${short_sha:0:7}"
-          gh api -X PATCH "/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -f name="Program Test (x64) • ${{ github.ref_name }} • ${short_sha}/${{ inputs.dev_run_number }} • ${{ inputs.program }}"
       - uses: actions/checkout@v4
       - name: Download dev build
         uses: actions/download-artifact@v4

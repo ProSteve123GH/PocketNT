@@ -1,0 +1,31 @@
+# Programs that scripts/ci_test.sh runs, one per line, tab-separated (a real TAB, not spaces).
+#
+#   name <TAB> arch <TAB> windows_path <TAB> args <TAB> kind <TAB> expect <TAB> timeout
+#
+# name         a short identifier, used for the logs: pnt/logs/<name>.kernel.log and <name>.out
+# arch         arm64, x64, x86 or any: on which architectures of the run it is started. In a run of
+#              another architecture it is skipped (a Windows for ARM64 has ARM64 programs).
+# windows_path the program in the Windows root filesystem; C: is $PNT_DIR/rootfs
+# args         its command line, split on spaces; leave empty for none. For a path with spaces,
+#              use its 8.3 name or start it from cmd.exe.
+# kind         gui: it is left running for timeout seconds, a screenshot is taken, then it is ended
+#              console: its output is kept, and expect is looked for in it
+# expect       for console programs, text its output must have; empty only checks that it ran
+# timeout      seconds it may run (default 90 = 1m30s)
+#
+# To add a program, for example Firefox, 7-Zip or a game:
+#   1. Put it into the root filesystem first: install it on a phone, or unpack it into
+#      pnt/rootfs with 7-Zip. This repository has none of Windows, and no third-party program.
+#   2. Add a line below with its path, for example:
+#      firefox	arm64	C:\Program Files\Mozilla Firefox\firefox.exe		gui		90
+#      (that is: name, TAB, arch, TAB, path, TAB, args, TAB, kind, TAB, expect, TAB, timeout)
+#   3. Run it: scripts/ci_test.sh --program firefox
+#      A program that is not in the root is skipped, not failed.
+# Lines that begin with # and empty lines are ignored.
+
+notepad	arm64	C:\Windows\System32\notepad.exe		gui		90
+regedit	arm64	C:\Windows\regedit.exe		gui		90
+charmap	arm64	C:\Windows\System32\charmap.exe		gui		90
+taskmgr	arm64	C:\Windows\System32\Taskmgr.exe	-d	gui		90
+cmd-ver	any	C:\Windows\System32\cmd.exe	/c ver	console	Windows	30
+cmd-dir	any	C:\Windows\System32\cmd.exe	/c dir C:\	console	Volume	30

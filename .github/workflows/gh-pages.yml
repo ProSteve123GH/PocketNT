@@ -1,10 +1,12 @@
 name: GitHub Pages
-run-name: "GitHub Pages • ${{ github.ref_name }} • ${{ github.sha }}"
+run-name: "GitHub Pages • ${{ github.ref_name }} • ${{ inputs.short_sha || github.sha }}"
 on:
-  push:
-    branches: [main]
-    paths: ["site/**", "docs/**", ".github/workflows/gh-pages.yml"]
   workflow_dispatch:
+    inputs:
+      short_sha:
+        description: "Short commit SHA (7 chars) for the run title"
+        required: false
+        type: string
 permissions:
   contents: read
   actions: write
@@ -20,16 +22,9 @@ jobs:
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      POCKETNT_BASE_URL: /PocketNT/
     steps:
-      - name: Set run name
-        continue-on-error: true
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
-          gh api -X PATCH "/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
-            -f name="GitHub Pages • ${{ github.ref_name }} • ${SHORT_SHA}"
-
       - uses: actions/checkout@v4
 
       - uses: actions/setup-node@v4

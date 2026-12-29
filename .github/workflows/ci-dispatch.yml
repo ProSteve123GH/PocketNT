@@ -1,0 +1,24 @@
+name: CI Dispatch
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: ci-dispatch
+  cancel-in-progress: true
+jobs:
+  dispatch:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - name: Dispatch builds with short SHA
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          SHORT_SHA=$(git rev-parse --short=7 HEAD)
+          gh workflow run dev.yml -f short_sha="$SHORT_SHA" || true
+          if git diff --name-only HEAD~1 HEAD | grep -qE '^(site|docs|\.github/workflows)/'; then
+            gh workflow run gh-pages.yml -f short_sha="$SHORT_SHA" || true
+          fi
