@@ -22,6 +22,7 @@ jobs:
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
       - name: Set run name
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
