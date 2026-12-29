@@ -164,7 +164,7 @@ static bool run_unaligned(ucontext_t* uc) {
         load = opc != 0, is_signed = opc > 1, wide = opc != 3;
         off = static_cast<i64>(static_cast<u64>(w >> 12 & 0x1FF) << 55) >> 55;
     } else {
-        return has_detour(m.pc) || run_unaligned_atomic(uc);
+        return has_detour(m.pc) || run_unaligned_exclusive(uc) || run_unaligned_atomic(uc);
     }
     const u64 at = (n == 31 ? m.sp : m.regs[n]) + static_cast<u64>(off), bytes = 1ull << size;
     auto& as = AddressSpace::get();
@@ -583,6 +583,7 @@ static void on_fault(int sig, siginfo_t* si, void* ucv) {
             rec.ExceptionCode = st::INTEGER_DIVIDE_BY_ZERO;
             break;
         case SIGTRAP: {
+            if ((g_ec || g_wow) && run_stopped_store(uc)) return tell_translator(uc);
             if (debug_breakpoint(uc)) return;
             u32 insn = *gp<u32>(pc);
             u32 imm = (insn & 0xFFE0001F) == 0xD4200000 ? (insn >> 5) & 0xFFFF : 0;
@@ -611,7 +612,14 @@ static void on_fault(int sig, siginfo_t* si, void* ucv) {
                 rec.ExceptionCode = st::BREAKPOINT;
                 rec.NumberParameters = 1;
             }
-            if (g_verbose >= 1) logf("[exception] brk #0x%x at pc=%llx", imm, (unsigned long long)pc);
+            if ((g_ec || g_wow) && (imm == 0xF00E || imm == 0xF00F) && g_verbose >= 1 && g_verbose < 2) {
+                // Programs that the translator runs have these by the thousand, which pushed all else out of the log.
+                static std::atomic<u32> told;
+                const u32 k = told.fetch_add(1, std::memory_order_relaxed);
+                if (k < 8) logf("[exception] brk #0x%x at pc=%llx%s", imm, (unsigned long long)pc, k == 7 ? ", more of the translator's are not logged" : "");
+            } else if (g_verbose >= 1) {
+                logf("[exception] brk #0x%x at pc=%llx", imm, (unsigned long long)pc);
+            }
             break;
         }
     }

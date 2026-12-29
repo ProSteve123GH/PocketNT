@@ -2,7 +2,6 @@
 #include <filesystem>
 #include <dirent.h>
 #include <fcntl.h>
-#include <fnmatch.h>
 #include <sys/stat.h>
 #include <sys/uio.h>
 #include <sys/statvfs.h>
@@ -96,10 +95,6 @@ std::u16string file_device_path(Object* o) {
 
 constexpr u32 FILE_ATTRIBUTE_READONLY = 0x1, FILE_ATTRIBUTE_HIDDEN = 0x2, FILE_ATTRIBUTE_SYSTEM = 0x4, FILE_ATTRIBUTE_DIRECTORY = 0x10,
               FILE_ATTRIBUTE_ARCHIVE = 0x20, FILE_ATTRIBUTE_NORMAL = 0x80, FILE_ATTRIBUTE_REPARSE_POINT = 0x400;
-
-static u64 nt_time(const timespec& ts) {
-    return static_cast<u64>(ts.tv_sec) * 10000000ull + ts.tv_nsec / 100 + 116444736000000000ull;
-}
 
 static std::string base_name(const std::string& p) {
     auto s = p.find_last_of('/');
@@ -1023,22 +1018,36 @@ NTSYS(NtQueryVolumeInformationFile) {
 
 // ---- directories --------------------------------------------------------------------------
 
+// Whether a name fits a mask. Besides * and ? there are three signs that FindFirstFile makes of the DOS forms:
+//   <  any characters, but not the last period of the name ("*." asks for names without an extension)
+//   >  one character, or none at a period and at the end of the name
+//   "  a period, or nothing at the end of the name ("cmd.exe.*" finds cmd.exe)
 static bool mask_match(const std::u16string& mask, const std::u16string& name) {
     if (mask.empty() || mask == u"*" || mask == u"*.*") return true;
-    // Windows wildcards: * and ?, plus the DOS forms < > " that FindFirstFile produces.
-    std::string m, n = narrow(upcase(name));
-    for (char16_t ch : upcase(mask)) {
-        if (ch == u'<') m += '*';
-        else if (ch == u'>') m += '?';
-        else if (ch == u'"') m += '.';
-        else if (ch == u'[' || ch == u']') { m += '\\'; m += static_cast<char>(ch); }
-        else m += narrow(std::u16string(1, ch));
+    const std::u16string m = upcase(mask), n = upcase(name);
+    const size_t last_period = n.rfind(u'.');
+    std::vector<bool> at(m.size() + 1), next;  // the places in the mask that the name so far can have led to
+    at[0] = true;
+    for (size_t k = 0;; ++k) {
+        const bool end = k == n.size();
+        const char16_t ch = end ? 0 : n[k];
+        for (size_t i = 0; i < m.size(); ++i)  // signs that may stand for nothing here
+            if (at[i] && (m[i] == u'*' || m[i] == u'<' || (m[i] == u'>' && (end || ch == u'.')) || (m[i] == u'"' && end))) at[i + 1] = true;
+        if (end) return at[m.size()];
+        next.assign(m.size() + 1, false);
+        for (size_t i = 0; i < m.size(); ++i) {
+            if (!at[i]) continue;
+            switch (m[i]) {
+                case u'*': next[i] = true; break;
+                case u'<': if (k != last_period) next[i] = true; break;
+                case u'?': next[i + 1] = true; break;
+                case u'>': if (ch != u'.') next[i + 1] = true; break;
+                case u'"': if (ch == u'.') next[i + 1] = true; break;
+                default: if (m[i] == ch) next[i + 1] = true;
+            }
+        }
+        at.swap(next);
     }
-    if (fnmatch(m.c_str(), n.c_str(), 0) == 0) return true;
-    // "*.*" style masks also match names without a dot.
-    if (m.size() > 2 && m.substr(m.size() - 2) == ".*" && n.find('.') == std::string::npos)
-        return fnmatch(m.substr(0, m.size() - 2).c_str(), n.c_str(), 0) == 0;
-    return false;
 }
 
 static u32 dir_entry_size(u32 cls, u32 name_bytes) {
@@ -1587,6 +1596,7 @@ static NTSTATUS create_section(Call& c, u64 handle_out, u32 access, u64 attrs, u
         // Event Viewer asks the service manager whether the log's service runs, and does not start it.
         std::u16string up = upcase(sec->nt_path);
         if (up.ends_with(u"\\EVENTVIEWER.DLL")) alpc_event_log();
+        else if (up.ends_with(u"\\TASKSCHD.DLL")) alpc_task_scheduler();
         else if (up.ends_with(u"\\WEVTAPI.DLL") || up.ends_with(u"\\CLR.DLL")) alpc_reads_events();
     } else {
         sec = std::make_shared<Section>();

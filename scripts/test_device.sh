@@ -46,9 +46,9 @@ adb shell "TZ=UTC touch -t 202601150000 $PNT_DIR/rootfs/t/_helper.cmd"
 # Programs in tests/guest/src are built with zig, which has the Windows headers and libraries.
 if command -v zig >/dev/null; then
     [ "${NO_BUILD:-0}" = 1 ] || ./scripts/build_driver.sh >/dev/null
-    [ -f build/guest/pntd3d.dll ] && adb push -q build/guest/pnt{d3d,audio,vk,sxs}{,64}.dll "$PNT_DIR/rootfs/Windows/System32/"
+    [ -f build/guest/pntd3d.dll ] && adb push -q build/guest/pnt{d3d,audio,vk,sxs,ui}{,64}.dll "$PNT_DIR/rootfs/Windows/System32/"
     if [ -n "${X86:-}" ]; then
-        for d in d3d audio vk sxs; do adb push -q build/guest/pnt${d}32.dll "$PNT_DIR/rootfs/Windows/SysWOW64/pnt$d.dll"; done
+        for d in d3d audio vk sxs ui; do adb push -q build/guest/pnt${d}32.dll "$PNT_DIR/rootfs/Windows/SysWOW64/pnt$d.dll"; done
     fi
     cpu=aarch64 dir=build/guest
     [ -n "${X64:-}" ] && cpu=x86_64 dir=build/guest/x64
@@ -101,6 +101,7 @@ if command -v zig >/dev/null; then
     guest apphive -ladvapi32
     guest pipenames
     guest pipewhole
+    guest handedpipe -municode
     guest codedata
     guest dibs -luser32 -lgdi32
     guest gpu -ld3d11 -ld3dcompiler_47 -ldxguid
@@ -143,12 +144,14 @@ if command -v zig >/dev/null; then
     guest counters -lpdh -luser32
     guest scaling -ld3d11 -ldxgi -ldxguid -luser32 -lgdi32
     guest disc
+    guest masks
     guest scrolldc -lgdi32 -luser32
     guest rawinput -luser32
     guest waitable -ld3d11 -ldxgi -ldxguid -luser32
     guest textures -ld3d11 -ldxgi -ldxguid
     guest sound -lole32 -lwinmm -luser32 -lmf -lmfplat -lmfuuid -ldsound -ldxguid -luuid
     cpu=x86_64 dir=build/guest/x64 guest x64 -luser32 -fexceptions  # always for x64
+    cpu=x86_64 dir=build/guest/x64 guest splitlock  # always for x64
     for v in a:1:0x300000 b:2:64; do  # its two libraries
         IFS=: read -r l value room <<<"$v"
         zig cc -target x86_64-windows-gnu -O1 -s -w -shared -DVALUE=$value -DROOM=$room -o build/guest/x64/x64$l.dll tests/guest/src/x64dll.c

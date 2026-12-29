@@ -1,5 +1,25 @@
 # Changelog
 
+## 0.2.12
+
+- **Word, Excel and PowerPoint open documents**, to read and print them: Microsoft 365 Apps for enterprise, in Microsoft's viewer mode, which needs no license. Editing is not possible, since Windows' license service does not run in PocketNT.
+  [How to install it](https://github.com/everettjf/PocketNT/blob/main/docs/programs.md#microsoft-office). By asidko, [#480](https://github.com/everettjf/PocketNT/pull/480).
+- **More programs with new windows of Windows' own kind** draw and scroll: most of `Windows.UI.Composition` works, and programs with a `DispatcherQueue` no longer freeze. By asidko, in the same pull request.
+- **An external screen**: PocketNT can fill it while the phone becomes its touchpad, and the picture can be scaled to fill a screen of another shape. By KhanhNguyen9872, [#500](https://github.com/everettjf/PocketNT/pull/500). We have no such screen here to try it with.
+- **PowerShell finds commands that are typed with their extension**, such as `cmd.exe` or `script.ps1`. Masks such as `*.` find the same names as on Windows, too ([#514](https://github.com/everettjf/PocketNT/issues/514)).
+- **Tasks can be made, listed and deleted** with `schtasks` and by installers that make one, as those of Office 2016 do: the Task Scheduler starts when a program asks for it ([#302](https://github.com/everettjf/PocketNT/issues/302)). **Not yet: a task does not run** when its time comes.
+- **x64 and 32-bit programs that hung for good**: some of their locked instructions did not work at addresses that are not aligned. By voersumohaymon-rgb, [#516](https://github.com/everettjf/PocketNT/pull/516).
+- **Scripts that look for administrator rights in `whoami /groups`** find them ([#442](https://github.com/everettjf/PocketNT/issues/442)).
+- **Installers that show their progress in the taskbar** no longer end with "Runtime error 229" ([#511](https://github.com/everettjf/PocketNT/issues/511)).
+- **Weixin and Ren'Py start**: a lock that is taken twice, and the code page that a program names in its manifest. By BunnHack, [#497](https://github.com/everettjf/PocketNT/pull/497).
+- **The first click on a window that just opened** counts, and a program no longer ends when two of its threads change the same memory. By asidko, [#487](https://github.com/everettjf/PocketNT/pull/487).
+- **Direct3D**: clearing a part of a picture no longer wipes what was drawn after it, and two faults of Adreno's driver 512.615 are worked around. By asidko, [#486](https://github.com/everettjf/PocketNT/pull/486).
+- **ShareX's capture opens without a white flash**, as do other windows that bring their own picture.
+- **Google's updater and other programs that hand a pipe to a child** no longer try to connect for ever.
+- **Faster drawing** of half transparent pictures. By BaranBey1331, [#513](https://github.com/everettjf/PocketNT/pull/513).
+- **For tablets with HarmonyOS**: another repair on the way to the desktop ([#471](https://github.com/everettjf/PocketNT/issues/471)). By BaranBey1331, [#490](https://github.com/everettjf/PocketNT/pull/490). Programs also get more answers about the system, their priorities and their files, by the same author: [#492](https://github.com/everettjf/PocketNT/pull/492), [#493](https://github.com/everettjf/PocketNT/pull/493), [#494](https://github.com/everettjf/PocketNT/pull/494).
+- **Not fixed yet**: Task Manager still shows 0 % for the processor ([#238](https://github.com/everettjf/PocketNT/issues/238)). What it asks the system for is right; why it shows nothing of it is not found yet.
+
 ## 0.2.11
 
 - **x64 and 32-bit programs that ended at random** with an access violation (0xC0000005): when several threads wrote at the same moment to memory that also holds translated code, as programs that make their own code while they run do, one of the writes was refused

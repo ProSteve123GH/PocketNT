@@ -1039,6 +1039,14 @@ void alpc_event_log() {
     wait_for_service(u"\\RPC Control\\eventlog");
 }
 
+// On Windows it always runs. Here it starts with the first program that has its client's DLL, which finds it through RPC's endpoint mapper
+// and would only hear that there is none.
+void alpc_task_scheduler() {
+    if (upcase(process().image_path).ends_with(u"\\SVCHOST.EXE")) return;  // it may be the one that is to start
+    if (!win32k::want_services()) return;
+    for (int i = 0; i < 1000 && !win32k::want_scheduler(); ++i) ::usleep(15000);
+}
+
 bool PortObject::signaled(Thread*) const {
     Guard g;
     return port && (!port->queue.empty() || port->disconnected);
@@ -1444,7 +1452,7 @@ static NTSTATUS impersonate(Call& c) {
     auto t = make_token(token);
     t->impersonation = true;
     t->level = 2;
-    c.th->token = t;
+    impersonate_as(*c.th, t);
     return st::SUCCESS;
 }
 
