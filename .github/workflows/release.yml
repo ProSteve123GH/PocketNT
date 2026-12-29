@@ -1,0 +1,87 @@
+name: Release Build
+run-name: "PocketNT Release APK • ${{ github.ref_name }} • ${{ github.sha }} • ${{ inputs.tag }}"
+on:
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (e.g. v0.2.10)"
+        required: true
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Set run name
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+          VERSION="${{ inputs.tag }}"
+          VERSION="${VERSION#v}"
+          gh api -X PATCH "/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -f name="PocketNT Release APK • ${{ github.ref_name }} • ${SHORT_SHA} • ${VERSION}"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Ninja, Zig and the Android tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ninja-build
+          pip install --break-system-packages ziglang==0.17.0 || pip install --break-system-packages ziglang
+          printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' | sudo tee /usr/local/bin/zig >/dev/null
+          sudo chmod +x /usr/local/bin/zig && zig version
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" "build-tools;36.0.0" "platforms;android-36" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+
+      - name: Decode signing keystore
+        run: echo "${{ secrets.POCKETNT_KEYSTORE_B64 }}" | base64 -d > ${{ runner.temp }}/keystore.p12
+
+      - name: Build release APK
+        env:
+          POCKETNT_APP_ID: com.pocketnt.app.steve
+          POCKETNT_RELEASE: "1"
+          POCKETNT_KEYSTORE: ${{ runner.temp }}/keystore.p12
+          POCKETNT_KS_PASS: ${{ secrets.POCKETNT_KS_PASS }}
+        run: ./scripts/build_apk.sh
+
+      - name: Rename the artifact
+        id: rename
+        run: |
+          VERSION="${{ inputs.tag }}"
+          VERSION="${VERSION#v}"
+          cp build-apk/PocketNT.apk build-apk/PocketNT-${VERSION}.apk
+          echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketNT-${{ steps.rename.outputs.version }}
+          path: build-apk/PocketNT-${{ steps.rename.outputs.version }}.apk
+
+      - name: Write build summary
+        run: |
+          VERSION="${{ steps.rename.outputs.version }}"
+          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+          cat >> $GITHUB_STEP_SUMMARY <<EOF
+          ## 🚀 PocketNT Release Build
+
+          | Property | Value |
+          |---|---|
+          | **Version** | \`${VERSION}\` |
+          | **Tag** | \`${{ inputs.tag }}\` |
+          | **Commit** | \`${SHORT_SHA}\` |
+          | **Build** | #${{ github.run_number }} |
+          | **App ID** | \`com.pocketnt.app.steve\` |
+          | **App Name** | PocketNT (Steve) |
+
+          📦 **Artifact:** \`PocketNT-${VERSION}.apk\`
+          EOF

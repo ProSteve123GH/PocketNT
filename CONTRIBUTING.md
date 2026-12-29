@@ -30,6 +30,8 @@ Never commit files of Windows or of other people's programs, not even for a test
 
 ## Building and testing
 
+This repository is the **Steve fork** (`ProSteve123GH/PocketNT`) of `everettjf/PocketNT`. Its CI builds use the fork's own workflows under `.github/workflows/` (`dev.yml`, `release.yml`, the `*-test.yml` test workflows, `gh-pages.yml`); see [docs/development.md](docs/development.md) for the fork CI pipeline. Upstream's `build.yml` is not used here.
+
 [docs/development.md](docs/development.md) has the steps. Before a pull request, run on a device:
 
 ```bash
@@ -40,8 +42,8 @@ Never commit files of Windows or of other people's programs, not even for a test
 ./scripts/test_apps.sh
 ```
 
-For every pull request GitHub builds the app, installs Windows 11 on an ARM64 computer and runs those guest tests that need no
-phone, also as on an older processor and an older Linux. The app it built can be downloaded from the run (*PocketNT-debug*). The
+For every pull request GitHub builds the app (via `dev.yml`), installs Windows 11 on an ARM64 computer and runs those guest tests that need no
+phone, also as on an older processor and an older Linux. The app it built can be downloaded from the run (`PocketNT-Dev-{run_number}`). The
 first time, a maintainer has to allow the run.
 
 A fix comes with a test where that is possible: a script in `tests/guest` with its expected output, which must not depend on

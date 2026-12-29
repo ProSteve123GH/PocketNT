@@ -73,7 +73,9 @@ Windows. Do not use PocketNT to open what you do not trust.
 
 You need an arm64 phone or tablet with Android 10 or later, about 14 GB of free space, and a license for Windows 11. No computer, no root.
 
-1. Download the APK from the [releases](https://github.com/everettjf/PocketNT/releases) and open it on the phone. [If Google Play Protect warns](docs/use.md#when-google-play-protect-warns).
+This repository is the **Steve fork** of PocketNT (`ProSteve123GH/PocketNT`, forked from `everettjf/PocketNT`). Its app is named **PocketNT (Steve)** and uses the package `com.pocketnt.app.steve`, so it installs beside the upstream app instead of replacing it. Fork releases are published at https://github.com/ProSteve123GH/PocketNT/releases and are named with the `(UPSTR)` suffix (e.g. `PocketNT 0.2.10 (UPSTR)`); they are built from upstream code and are debug-signed.
+
+1. Download the APK from the [releases](https://github.com/everettjf/PocketNT/releases) (upstream) or the [fork releases](https://github.com/ProSteve123GH/PocketNT/releases) (Steve fork) and open it on the phone. [If Google Play Protect warns](docs/use.md#when-google-play-protect-warns).
 2. Choose the language of Windows, one of 19, and accept Microsoft's terms.
 3. Tap *Download and install*. The app contains no Windows files; it downloads Windows from Microsoft's server, 6.4 GB, checks it and installs it.
 

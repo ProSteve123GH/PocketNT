@@ -25,6 +25,44 @@ A newer APK brings its own shell, graphics driver and audio library along; the W
 releases' key, which only the maintainer has.
 `POCKETNT_APP_ID=com.pocketnt.app.test` makes an app that can be installed beside the usual one, with a Windows of its own.
 
+## Fork CI
+
+The fork (`ProSteve123GH/PocketNT`) does not use upstream's `build.yml`. It builds and tests in GitHub Actions on `ubuntu-24.04` / `ubuntu-24.04-arm` via these workflows:
+
+| Workflow | Purpose | Trigger | Runner |
+|---|---|---|---|
+| `release.yml` | Release APK build | `workflow_dispatch` with `tag` input | `ubuntu-24.04` |
+| `dev.yml` | Dev APK build | push (any branch), PR, `workflow_dispatch` | `ubuntu-24.04` |
+| `gh-pages.yml` | Build & deploy the Docusaurus site to GitHub Pages | push to main (site/docs/workflow changes), `workflow_dispatch` | `ubuntu-24.04` |
+| `arm64-test.yml` | ARM64 program tests | `workflow_dispatch` (triggered by `dev.yml`) | `ubuntu-24.04-arm` |
+| `x64-test.yml` | x64 program tests (via Prism) | `workflow_dispatch` (triggered by `dev.yml`) | `ubuntu-24.04-arm` |
+| `x86-test.yml` | x86 program tests (via WOW64) | `workflow_dispatch` (triggered by `dev.yml`) | `ubuntu-24.04-arm` |
+| `x86-x64-arm64-test.yml` | Cross-arch test (all 3 sequentially) | `workflow_dispatch` (triggered by `dev.yml`) | `ubuntu-24.04-arm` |
+| `images.yml` | (unchanged from upstream) Weekly Windows image check | schedule | `ubuntu-24.04` |
+| `issues.yml` | (unchanged from upstream) Issue title validation | schedule/issues | `ubuntu-24.04` |
+
+Build-time environment variables used by CI:
+
+| Variable | Value / meaning |
+|---|---|
+| `POCKETNT_APP_ID` | `com.pocketnt.app.steve` — manifest package override (`--rename-manifest-package`); Java package stays `com.pocketnt.app` |
+| `POCKETNT_KEYSTORE` | path to the decoded PKCS12 keystore (shared key) |
+| `POCKETNT_KS_PASS` | keystore password |
+| `POCKETNT_RELEASE` | `1` for a release build (no debug) |
+
+Signing uses a shared PKCS12 keystore (RSA 4096, valid 100 years) from GitHub secrets `POCKETNT_KEYSTORE_B64`, `POCKETNT_KS_PASS`, `POCKETNT_KEYSTORE_ALIAS` (`pocketnt`), used for both release and dev builds. The APK is debug-signed (not release-signed like upstream).
+
+The app's display name is `PocketNT (Steve)` (`app/res/values/strings.xml`); the update checker points at the fork's releases (`Updates.java` `REPO = "ProSteve123GH/PocketNT"`).
+
+Naming conventions:
+- Dev build run title: `PocketNT Dev APK • {branch} • {short_sha} • {build_number}`; artifact filename `PocketNT-Dev-{run_number}.apk`; artifact names `PocketNT-Dev-{run_number}` (APK) + `pnt-dev-build` (build artifacts, 7-day retention).
+- Release build run title: `PocketNT Release APK • {branch} • {short_sha} • {version}`; artifact filename `PocketNT-{version}.apk`; artifact name `PocketNT-{version}`.
+- Test build run title: `Program Test ({arch}) • {branch} • {short_dev_sha}/{dev_run_number} • {program}` (arch = arm64 / x64 / x86 / x86/x64/arm64); artifact `test-logs-{arch}-{android}-{program}` (logs, screenshots, memory data, 7-day retention).
+- Test matrix: Android 16 (newer kernel), Android 13 (older kernel, `OLD_LINUX=1`), Android 10 (old kernel, `OLD_LINUX=1 OLD_CPU=1`).
+- Test harness: `scripts/ci_test.sh` (verbose logging, memory monitoring, structured summaries).
+
+On-device testing still works as before with `test_device.sh` on a real phone (see below).
+
 ## The root filesystem
 
 To work on PocketNT itself it is quicker to run it from a shell than in the app. The C: drive is then made on the
@@ -255,8 +293,9 @@ All but `test_gpu.sh` run in the Android emulator too, on a Mac with an Apple ch
   register in the low five bits) in all DLLs and programs by `mrs x, cntvct_el0` (`0xD53BE040`).
 
 Without a phone, `PNT_DIR=… ./scripts/test_local.sh` runs the guest tests on an ARM64 computer with Linux, but for those of the
-GPU, sound and the network. GitHub does that for every pull request, with a Windows that `scripts/get_windows.py` and `pntsetup`
-get from Microsoft and install for the run; nothing of it is kept ([build.yml](../.github/workflows/build.yml) has the steps).
+GPU, sound and the network. GitHub does that for every pull request via `dev.yml`, which builds the app and triggers the `*-test.yml`
+workflows on an ARM64 runner, with a Windows that `scripts/get_windows.py` and `pntsetup`
+get from Microsoft and install for the run; nothing of it is kept. The test harness is `scripts/ci_test.sh`.
 
 `OLD_LINUX=1 ./scripts/test_device.sh` runs the tests without what Linux got after 4.14, as on many phones with Android 10 to 12
 (`kernel/src/oldlinux.hpp`).

@@ -1,15 +1,18 @@
-# Builds the website from site/ and docs/, and publishes it as https://pocketnt.com/.
-name: Site
+name: GitHub Pages
+run-name: "GitHub Pages • ${{ github.ref_name }} • ${{ github.sha }}"
 on:
   push:
     branches: [main]
-    paths: ["site/**", "docs/**", ".github/workflows/pages.yml"]
+    paths: ["site/**", "docs/**", ".github/workflows/gh-pages.yml"]
   workflow_dispatch:
 permissions:
   contents: read
+  actions: write
   pages: write
   id-token: write
-concurrency: pages
+concurrency:
+  group: gh-pages
+  cancel-in-progress: true
 jobs:
   site:
     if: ${{ !github.event.repository.private }}
@@ -18,21 +21,36 @@ jobs:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
     steps:
+      - name: Set run name
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+          gh api -X PATCH "/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -f name="GitHub Pages • ${{ github.ref_name }} • ${SHORT_SHA}"
+
       - uses: actions/checkout@v4
+
       - uses: actions/setup-node@v4
         with:
           node-version: 24
           cache: npm
           cache-dependency-path: site/package-lock.json
+
       - run: npm ci
         working-directory: site
+
       - run: npm run typecheck
         working-directory: site
+
       - run: npm run build
         working-directory: site
+
       - uses: actions/configure-pages@v5
+
       - uses: actions/upload-pages-artifact@v3
         with:
           path: site/build
+
       - id: deploy
         uses: actions/deploy-pages@v4

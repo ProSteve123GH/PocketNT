@@ -1,0 +1,101 @@
+name: Dev Build
+run-name: "PocketNT Dev APK • ${{ github.ref_name }} • ${{ github.sha }} • ${{ github.run_number }}"
+on:
+  push:
+    branches: ["**"]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+concurrency:
+  group: dev-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Set run name
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+          gh api -X PATCH "/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -f name="PocketNT Dev APK • ${{ github.ref_name }} • ${SHORT_SHA} • ${{ github.run_number }}"
+
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Install Ninja, Zig and the Android tools
+        run: |
+          sudo apt-get update -q && sudo apt-get install -yq ninja-build
+          pip install --break-system-packages ziglang==0.17.0 || pip install --break-system-packages ziglang
+          printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' | sudo tee /usr/local/bin/zig >/dev/null
+          sudo chmod +x /usr/local/bin/zig && zig version
+          yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;29.0.14206865" "build-tools;36.0.0" "platforms;android-36" >/dev/null
+          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/29.0.14206865" >> "$GITHUB_ENV"
+
+      - name: Decode signing keystore
+        run: echo "${{ secrets.POCKETNT_KEYSTORE_B64 }}" | base64 -d > ${{ runner.temp }}/keystore.p12
+
+      - name: Build dev APK
+        env:
+          POCKETNT_APP_ID: com.pocketnt.app.steve
+          POCKETNT_KEYSTORE: ${{ runner.temp }}/keystore.p12
+          POCKETNT_KS_PASS: ${{ secrets.POCKETNT_KS_PASS }}
+        run: ./scripts/build_apk.sh
+
+      - name: Rename the artifact
+        run: cp build-apk/PocketNT.apk build-apk/PocketNT-Dev-${GITHUB_RUN_NUMBER}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: PocketNT-Dev-${{ github.run_number }}
+          path: build-apk/PocketNT-Dev-${{ github.run_number }}.apk
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pnt-dev-build
+          path: |
+            build/android/
+            build/guest/
+          retention-days: 7
+
+      - name: Write build summary
+        run: |
+          SHORT_SHA=$(echo "$GITHUB_SHA" | cut -c1-7)
+          COMMIT_SUBJECT=$(git log -1 --format='%s')
+          COMMIT_BODY=$(git log -1 --format='%b')
+          cat >> $GITHUB_STEP_SUMMARY <<EOF
+          ## 📦 PocketNT Dev Build
+
+          | Property | Value |
+          |---|---|
+          | **Branch** | \`${{ github.ref_name }}\` |
+          | **Commit** | \`${SHORT_SHA}\` — \`${COMMIT_SUBJECT}\` |
+          | **Build** | #${{ github.run_number }} |
+          | **App ID** | \`com.pocketnt.app.steve\` |
+          | **App Name** | PocketNT (Steve) |
+          | **Signature** | Shared key (PKCS12) |
+
+          ### Commit Details
+          \`\`\`
+          ${COMMIT_BODY}
+          \`\`\`
+
+          📦 **Artifact:** \`PocketNT-Dev-${{ github.run_number }}.apk\`
+          EOF
+
+      - name: Trigger test workflows
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main' && success()
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          for wf in arm64-test x64-test x86-test x86-x64-arm64-test; do
+            gh workflow run "${wf}.yml" -f dev_run_id="$GITHUB_RUN_ID" -f dev_sha="$GITHUB_SHA" -f dev_run_number="$GITHUB_RUN_NUMBER" || true
+          done

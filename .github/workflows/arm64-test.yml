@@ -1,0 +1,120 @@
+name: "ARM64 Test"
+run-name: "Program Test (arm64) • ${{ github.ref_name }} • ${{ inputs.dev_sha }}/${{ inputs.dev_run_number }} • ${{ inputs.program }}"
+on:
+  workflow_dispatch:
+    inputs:
+      dev_run_id:
+        description: "Dev build run ID"
+        required: true
+        type: string
+      dev_sha:
+        description: "Dev build commit SHA"
+        required: true
+        type: string
+      dev_run_number:
+        description: "Dev build run number"
+        required: true
+        type: string
+      program:
+        description: "Program/test name (default: all guest tests)"
+        required: false
+        default: "all"
+        type: string
+permissions:
+  contents: read
+  actions: write
+jobs:
+  test:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        android: [16, 13, 10]
+        include:
+          - android: 16
+            kernel_desc: "newer kernel"
+          - android: 13
+            kernel_desc: "older kernel"
+          - android: 10
+            kernel_desc: "old kernel"
+    env:
+      PNT_DIR: ${{ github.workspace }}/pnt
+    steps:
+      - name: Set run name (short SHA)
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          short_sha="${{ inputs.dev_sha }}"
+          short_sha="${short_sha:0:7}"
+          gh api -X PATCH "/repos/${{ github.repository }}/actions/runs/${{ github.run_id }}" \
+            -f name="Program Test (arm64) • ${{ github.ref_name }} • ${short_sha}/${{ inputs.dev_run_number }} • ${{ inputs.program }}"
+      - uses: actions/checkout@v4
+      - name: Download dev build
+        uses: actions/download-artifact@v4
+        with:
+          name: pnt-dev-build
+          path: build
+          run-id: ${{ inputs.dev_run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+      - name: Install Zig
+        run: |
+          pip install --break-system-packages ziglang==0.17.0 || pip install --break-system-packages ziglang
+          printf '#!/bin/sh\nexec python3 -m ziglang "$@"\n' | sudo tee /usr/local/bin/zig >/dev/null
+          sudo chmod +x /usr/local/bin/zig
+      - name: Make the computer more like a phone
+        run: |
+          sudo sysctl kernel.yama.ptrace_scope=0
+          sudo scripts/local/tzdata.py /system/usr/share/zoneinfo/tzdata
+      - name: Get Windows from Microsoft
+        run: python3 scripts/get_windows.py en windows.esd
+      - name: Install it
+        run: |
+          chmod +x build/android/pocketnt build/android/pntsetup
+          mkdir -p pnt
+          cp build/android/pocketnt build/android/pntsetup pnt/
+          edition=$(pnt/pntsetup list windows.esd | awk -F'\t' '$2 == "Professional" && $5 == "12" && $7 == "Client" { print $1; exit }')
+          pnt/pntsetup install windows.esd "$edition" pnt/rootfs | tail -1
+          rm -f windows.esd
+          cp build/guest/pntshell.exe build/guest/pntd3d.dll build/guest/pntaudio.dll build/guest/pntsxs.dll pnt/rootfs/Windows/System32/
+      - name: Run tests
+        env:
+          ARCH: arm64
+          ANDROID_VER: ${{ matrix.android }}
+        run: |
+          ./scripts/ci_test.sh --arch arm64 --android "${{ matrix.android }}" --program "${{ inputs.program }}"
+      - name: Upload test logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-logs-arm64-${{ matrix.android }}-${{ inputs.program }}
+          path: |
+            pnt/logs/
+            pnt/screen.bmp
+          retention-days: 7
+      - name: Write summary
+        if: always()
+        run: |
+          {
+            echo "## 🧪 Program Test — ${{ inputs.program }} (arm64)"
+            echo ""
+            echo "| Property | Value |"
+            echo "|---|---|"
+            echo "| **Architecture** | \`arm64\` |"
+            echo "| **Program** | \`${{ inputs.program }}\` |"
+            echo "| **Android** | \`${{ matrix.android }}\` (kernel: ${{ matrix.kernel_desc }}) |"
+            echo "| **Dev Build** | \`${{ inputs.dev_sha }}\` / #${{ inputs.dev_run_number }} |"
+            echo ""
+            echo "### Results"
+            if [ -f pnt/logs/summary.md ]; then cat pnt/logs/summary.md; fi
+            echo ""
+            echo "### Memory Usage"
+            if [ -f pnt/logs/summary.md ]; then grep -A2 "Memory Usage" pnt/logs/summary.md; fi
+            echo ""
+            echo "<details><summary>Kernel log highlights</summary>"
+            echo ""
+            echo '```'
+            if [ -f pnt/logs/kernel.log ]; then tail -50 pnt/logs/kernel.log; fi
+            echo '```'
+            echo "</details>"
+          } >> "$GITHUB_STEP_SUMMARY"
