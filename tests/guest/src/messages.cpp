@@ -165,6 +165,16 @@ static void alertable_msgwait() {
     CloseHandle(t);
     CloseHandle(ev);
     printf("msgwait: apc %lu/%d, object %lu\n", r0, g_apc_ran, r1);
+    // A message stays new for waits until somebody asks for messages.
+    MSG m;
+    while (PeekMessageW(&m, nullptr, 0, 0, PM_REMOVE)) {}
+    PostThreadMessageW(GetCurrentThreadId(), WM_APP, 0, 0);
+    r0 = MsgWaitForMultipleObjects(0, nullptr, FALSE, 1000, QS_ALLINPUT);
+    r1 = MsgWaitForMultipleObjects(0, nullptr, FALSE, 0, QS_ALLINPUT);
+    PeekMessageW(&m, nullptr, 0, 0, PM_NOREMOVE);
+    const DWORD r2 = MsgWaitForMultipleObjects(0, nullptr, FALSE, 0, QS_ALLINPUT);
+    const bool there = PeekMessageW(&m, nullptr, WM_APP, WM_APP, PM_REMOVE);
+    printf("msgwait: new %lu, still %lu, seen %lu, there %d\n", r0, r1, r2, there);
 }
 
 int main(int argc, char** argv) {

@@ -227,7 +227,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `clock` | The performance counter and the precise times, against each other and across threads. `clock.exe x` also measures what asking costs |
 | `sound` | Playing by WASAPI, waveOut, DirectSound and Media Foundation, and what comes out |
 | `forms` | A WinForms and a WPF window, compiled on the device: controls act, pixels are right |
-| `msi` | A package made on the device, with a part for 32-bit programs, is installed and removed |
+| `msi` | A package made on the device, with a part for 32-bit programs, is installed and removed, also as a program opens it |
 | `changes` | Directory change notifications, file attributes and times |
 | `sharing` | Share modes, and files that are mapped, run or deleted while open |
 | `profile` | `LoadUserProfile` keeps the person's own profile |
@@ -237,11 +237,17 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `textures` | Textures that two devices of a program share: with handles, numbers, keyed mutexes and fences, with WARP and with the GPU |
 | `video` | A Direct3D device for video, and what 11.1 added: part of a view cleared, constants from an offset |
 | `textscale` | Text under a world transform that enlarges, as Qt draws it |
+| `owners` | Whose the folders of Windows are, and what users may do there |
+| `packet` | Characters that no key stands for |
+| `scrolling` | What a window's scroll bars tell programs, and the list of its properties |
+| `repaint` | `WM_PAINT` without anything to paint, for programs that ask for the next frame |
 | `placement` | `GetWindowPlacement` with a work area smaller than the screen; the least size of a window |
+| `taskbar` | A taskbar of another program takes the place of ours and gives it back: the work area and maximized windows |
 | `dragged` | Programs that draw their own title bar have Windows move or size the window, and name no place for it |
 | `pictures` | A picture in the clipboard, given in one format and asked for in another |
 | `awake` | What programs ask of the display, and that it ends with the thread, the handle and the process |
 | `opening` | Files and links lead to a program that is there; the picture of the desktop is kept, and windows hear of a new one |
+| `addresses` | Code runs at every address below 4 GB that a program can have it at, in 32-bit programs too |
 | `resources` | Files opened only for their resources, also those for another processor, in 32-bit programs too |
 | `threads` | Suspending, inspecting, redirecting and ending threads |
 | `firsthand` | A program that hears of every exception first, as Java does, hears of none from Windows' own libraries |
@@ -250,6 +256,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `winhooks` | Window hooks, and the hook of the message loop |
 | `focus` | The focus and the keys go to a child window of another thread, as WebView2's page is |
 | `hotkeys` | Hot keys and the shell hook |
+| `tray` | An icon and a message in the notification area, and what the taskbar tells of its place |
 | `idle` | How long the user has been away: every kind of input counts |
 | `clip` | A program keeps the mouse in a part of the screen, until it lets go or another one comes to the front |
 | `maximize` | `SC_MAXIMIZE` sent to a hidden window, with and without the maximized style |
@@ -300,6 +307,8 @@ get from Microsoft and install for the run; nothing of it is kept. The test harn
 `OLD_LINUX=1 ./scripts/test_device.sh` runs the tests without what Linux got after 4.14, as on many phones with Android 10 to 12
 (`kernel/src/oldlinux.hpp`).
 
+`UNTRAPPED=1 ./scripts/test_device.sh` runs them as on a Linux that does not show the seccomp filter every system call, as the Android side of
+HarmonyOS seems not to: Windows' DLLs get another instruction in place of `svc` then (`replace_calls` in `kernel/src/image.cpp`).
 `OLD_CPU=1 ./scripts/test_device.sh` runs them as on a processor of ARMv8.0, which most budget phones up to the Snapdragon 680
 have: the atomic instructions of ARMv8.1 in Windows and in programs are replaced, and the few that are not are made illegal, so that the
 kernel does their work (`kernel/src/oldcpu.hpp`). It uses several hundred MB for libraries of its own in `rootfs.images-old-cpu`.

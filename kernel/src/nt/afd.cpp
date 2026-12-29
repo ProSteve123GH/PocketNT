@@ -285,7 +285,7 @@ u32 current_events(Endpoint& ep, u32 want, NTSTATUS& status) {
     pollfd p{ep.fd, POLLIN | POLLOUT | POLLPRI | POLLRDHUP, 0};
     if (::poll(&p, 1, 0) < 0) return got;
     if (ep.listening) {
-        if ((p.revents & POLLIN) || !ep.accepted.empty()) got |= want & EV_ACCEPT;
+        if (p.revents & POLLIN) got |= want & EV_ACCEPT;  // not those in `accepted`, which somebody is about to take
         return got;
     }
     if ((p.revents & POLLOUT) && !(p.revents & POLLERR)) got |= want & EV_SEND;
@@ -1191,9 +1191,9 @@ NTSTATUS afd_ioctl(Call& c, const std::shared_ptr<File>& f, u64 event, u64 apc, 
             if (out_len < static_cast<u64>(data) + local + remote) return st::BUFFER_TOO_SMALL;
             auto r = io.make();
             r->events = POLLIN;
-            r->attempt = [ep, t, out, data, local, remote, have = false](NTSTATUS& s, u64& info, NTSTATUS end) mutable {
-                if (end) {
-                    s = end;
+            r->attempt = [ep, t, out, data, local, remote, r = r.get(), have = false](NTSTATUS& s, u64& info, NTSTATUS end) mutable {
+                if (end || ep->closed) {
+                    s = end ? end : S_CANCELLED;
                     return true;
                 }
                 if (!have) {
@@ -1220,12 +1220,13 @@ NTSTATUS afd_ioctl(Call& c, const std::shared_ptr<File>& f, u64 event, u64 apc, 
                     have = true;
                 }
                 if (data) {
-                    pollfd p{t->fd, POLLIN, 0};
-                    if (::poll(&p, 1, 2000) > 0) {
-                        about_to_write(out, data);
-                        ssize_t n = ::recv(t->fd, gp<void>(out), data, MSG_DONTWAIT);
-                        info = n > 0 ? static_cast<u64>(n) : 0;
-                    }
+                    // It is finished once the first data are there, which can take as long as the other side likes: browsers connect
+                    // ahead. Meanwhile it waits for the new connection, and the next request can have the next one.
+                    r->ep = t->sock;
+                    about_to_write(out, data);
+                    ssize_t n = ::recv(t->fd, gp<void>(out), data, MSG_DONTWAIT);
+                    if (n < 0 && (errno == EAGAIN || errno == EINTR)) return false;
+                    info = n > 0 ? static_cast<u64>(n) : 0;
                 }
                 return true;
             };

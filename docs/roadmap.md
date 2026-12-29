@@ -184,42 +184,36 @@ A smaller version with fixes, before the work on games; the [changelog](https://
 - **A start on Linux 3.18** ([#287](https://github.com/everettjf/PocketNT/issues/287)). Only users with such phones can confirm it.
 - **The app**: a new version stays in the menu, reports have a better title, and there is a page about PocketNT.
 
-## 0.2.11: Programs that stop (next)
+## 0.2.11: Programs that stop (done)
 
-A larger version of fixes from reports, before the work on games.
-
-Done:
+A larger version of fixes from reports, before the work on games; the [changelog](https://github.com/everettjf/PocketNT/blob/main/CHANGELOG.md) has all of it.
 
 - **x64 and 32-bit programs that ended at random** when several of their threads wrote beside translated code at the same moment ([#416](https://github.com/everettjf/PocketNT/issues/416)). The logs of OBS ([#352](https://github.com/everettjf/PocketNT/issues/352)), ShareX ([#367](https://github.com/everettjf/PocketNT/issues/367)),
   a game with Unreal Engine 4 ([#404](https://github.com/everettjf/PocketNT/issues/404)) and of [#414](https://github.com/everettjf/PocketNT/issues/414) show the same fault.
 - **The part for 32-bit programs** can be added again ([#438](https://github.com/everettjf/PocketNT/issues/438)).
 - **Twelve pull requests**: a quicker start, Edge that hung, programs that thought there was no network, dragging, LINE, keyboard hooks, Thai.
-
-To do, each tried with the program itself:
-
-1. **Programs that fail**: the result of Geekbench 7 ([#411](https://github.com/everettjf/PocketNT/issues/411)), green video in PotPlayer ([#429](https://github.com/everettjf/PocketNT/issues/429)), the white screen of ShareX's capture ([#367](https://github.com/everettjf/PocketNT/issues/367)), scrolling in MetaTrader 5 ([#242](https://github.com/everettjf/PocketNT/issues/242)),
-   Java 6 ([#427](https://github.com/everettjf/PocketNT/issues/427)), KaraFun ([#433](https://github.com/everettjf/PocketNT/issues/433)), ArtCraft ([#436](https://github.com/everettjf/PocketNT/issues/436)), Argus ([#435](https://github.com/everettjf/PocketNT/issues/435)).
-   WordCraft ([#447](https://github.com/everettjf/PocketNT/issues/447)), Douyin ([#448](https://github.com/everettjf/PocketNT/issues/448)), the messages about helpers of Steam ([#449](https://github.com/everettjf/PocketNT/issues/449)), H.264 video in other players ([#409](https://github.com/everettjf/PocketNT/issues/409)).
-   Device Manager and Computer Management end with 0xc015000f ([#450](https://github.com/everettjf/PocketNT/issues/450), also in the log of #447).
-   Laragon, which stops at its start ([#452](https://github.com/everettjf/PocketNT/issues/452)), WorksLink ([#401](https://github.com/everettjf/PocketNT/issues/401)), and signing in with a Microsoft account, now at 0x80070520 ([#246](https://github.com/everettjf/PocketNT/issues/246), [#437](https://github.com/everettjf/PocketNT/issues/437)).
-   Also asked for in the chats: GP Bikes and the STOVE client, which end at their start.
-   **Visual Studio** once failed to build with C3859, "Failed to create virtual memory for PCH", and built the same project the next time.
-2. **Administrator**: scripts that ask whether they are run as one are told so ([#442](https://github.com/everettjf/PocketNT/issues/442)), and PowerShell and Command Prompt can be started without it ([#412](https://github.com/everettjf/PocketNT/issues/412)).
-3. **Installers of Office** ([#280](https://github.com/everettjf/PocketNT/issues/280), [#414](https://github.com/everettjf/PocketNT/issues/414)), as far as they get without an account.
-4. **The app and the desktop**: a desktop that stayed black once at the first start after an update, Task Manager's processor column and its page for the GPU ([#238](https://github.com/everettjf/PocketNT/issues/238), [#450](https://github.com/everettjf/PocketNT/issues/450)),
-   the taskbar when a program brings its own ([#408](https://github.com/everettjf/PocketNT/issues/408), [#452](https://github.com/everettjf/PocketNT/issues/452)), programs that miss `%ProgramFiles%`, Shut down on phones that freeze then ([#409](https://github.com/everettjf/PocketNT/issues/409)), a quicker report ([#430](https://github.com/everettjf/PocketNT/issues/430)), the flickering chart of the copy window ([#417](https://github.com/everettjf/PocketNT/issues/417)), windows that turn
-   transparent when they are moved in from outside ([#440](https://github.com/everettjf/PocketNT/issues/440)), title bars that minimized windows leave behind ([#396](https://github.com/everettjf/PocketNT/issues/396)), icons in Start that are cut off ([#440](https://github.com/everettjf/PocketNT/issues/440)), dialogs that open outside a portrait screen, a smaller pointer ([#308](https://github.com/everettjf/PocketNT/issues/308)).
-
-What cannot be repeated here waits for a log or a tester. **Done when** the programs under 1 were tried again and each works or has its reason written down.
+- **Programs tried here and repaired**: Geekbench 7's result ([#411](https://github.com/everettjf/PocketNT/issues/411)), PotPlayer's green video ([#429](https://github.com/everettjf/PocketNT/issues/429)), ShareX's capture ([#367](https://github.com/everettjf/PocketNT/issues/367)), scrolling in MetaTrader 5 ([#242](https://github.com/everettjf/PocketNT/issues/242)), Argus' service ([#435](https://github.com/everettjf/PocketNT/issues/435)),
+  WordCraft ([#447](https://github.com/everettjf/PocketNT/issues/447)), Laragon with Apache ([#452](https://github.com/everettjf/PocketNT/issues/452)), Device Manager and Computer Management ([#450](https://github.com/everettjf/PocketNT/issues/450)). ArtCraft ([#436](https://github.com/everettjf/PocketNT/issues/436)) worked as it was.
+- **Administrator**: scripts that ask are told ([#442](https://github.com/everettjf/PocketNT/issues/442)), and programs can be started without those rights ([#412](https://github.com/everettjf/PocketNT/issues/412)).
+- **The app and the desktop**: the taskbar when a program brings its own ([#408](https://github.com/everettjf/PocketNT/issues/408), [#452](https://github.com/everettjf/PocketNT/issues/452)), title bars that minimized windows left behind ([#396](https://github.com/everettjf/PocketNT/issues/396)), dialogs outside a portrait
+  screen, icons with few colours ([#440](https://github.com/everettjf/PocketNT/issues/440)), the size of the pointer ([#308](https://github.com/everettjf/PocketNT/issues/308)), a quicker report ([#430](https://github.com/everettjf/PocketNT/issues/430)).
 
 ## After that
 
 Left over from 0.2.9 to 0.2.11:
 
 - **What users find in them**, above all on phones that we do not have: those with an older Linux ([#330](https://github.com/everettjf/PocketNT/issues/330), [#393](https://github.com/everettjf/PocketNT/issues/393), [#398](https://github.com/everettjf/PocketNT/issues/398)), and with a GPU by Huawei, Mali or Adreno.
+- **A fixed list of ten well-known programs, run before every release**, by hand and on the phone, Task Manager among them. The automatic tests do not see what a program shows: 0.2.11 was announced with a processor column that still said 0 %.
 - **Installers that fail**, and programs with .NET that end at their start ([#392](https://github.com/everettjf/PocketNT/issues/392)), where 0.2.10 did not help.
-- **Task Manager's processor column** ([#238](https://github.com/everettjf/PocketNT/issues/238)) shows 0 % most of the time with Windows 11 26H2, and the right numbers now and then. The counters it asks for are answered; what decides between the two is not found yet. Its page for the GPU comes after that.
-- **Microsoft Office with an MSI**: 2007, 2010 and 2016 ([#302](https://github.com/everettjf/PocketNT/issues/302), [#280](https://github.com/everettjf/PocketNT/issues/280), [#373](https://github.com/everettjf/PocketNT/issues/373)). We have none to try with, so this needs logs. Click-to-Run needs services that PocketNT does not have, and is not promised.
+- **Programs that could not be tried for 0.2.11**, and wait for a log, a tester or time: Java 6 ([#427](https://github.com/everettjf/PocketNT/issues/427)), WorksLink ([#401](https://github.com/everettjf/PocketNT/issues/401)), Douyin ([#448](https://github.com/everettjf/PocketNT/issues/448)), the messages about helpers
+  of Steam ([#449](https://github.com/everettjf/PocketNT/issues/449)), GP Bikes and the STOVE client. KaraFun ([#433](https://github.com/everettjf/PocketNT/issues/433)) checks itself and refuses to run; nothing is to be done about that here. Visual Studio's C3859 did not come back.
+- **Signing in with a Microsoft account** ([#246](https://github.com/everettjf/PocketNT/issues/246), [#437](https://github.com/everettjf/PocketNT/issues/437)) and **downloads by BITS** stop at the same error, 0x80070520: the *User Manager* service does not know the user. On Windows winlogon tells it, and PocketNT has none.
+- **Shut down on a Huawei phone that then restarts** ([#409](https://github.com/everettjf/PocketNT/issues/409)), also after quick taps: something below the app gives up, and we have no such phone.
+- **The desktop**: Task Manager's processor column, still 0 % most of the time ([#238](https://github.com/everettjf/PocketNT/issues/238)), windows that turn transparent when they are moved in from outside ([#440](https://github.com/everettjf/PocketNT/issues/440)), the flickering chart of the copy window ([#417](https://github.com/everettjf/PocketNT/issues/417)), the empty list of Device Manager ([#450](https://github.com/everettjf/PocketNT/issues/450)). Task Manager has no page for the GPU: Android does not
+  let apps read how busy it is ([#238](https://github.com/everettjf/PocketNT/issues/238)).
+- **Microsoft Office.** Click-to-Run setups ([#280](https://github.com/everettjf/PocketNT/issues/280), [#414](https://github.com/everettjf/PocketNT/issues/414)) load and unpack everything and stop at the licenses: the *Software Protection* service starts, checks itself, and ends with "access denied". It is made to
+  refuse where it does not trust its surroundings, and we do not work around that. With an MSI there are 2007, 2010 and 2016 ([#302](https://github.com/everettjf/PocketNT/issues/302), [#280](https://github.com/everettjf/PocketNT/issues/280), [#373](https://github.com/everettjf/PocketNT/issues/373)); we have none to try with, so this needs logs.
+- **Wishes**: the Windows key of a hardware keyboard, which Android keeps for itself, and the page for default apps in Windows' settings ([#482](https://github.com/everettjf/PocketNT/issues/482)).
 - **Remote Desktop to a real computer** ([#289](https://github.com/everettjf/PocketNT/issues/289)), MoreLogin's login ([#307](https://github.com/everettjf/PocketNT/issues/307)), and the Unity game that stays black ([#202](https://github.com/everettjf/PocketNT/issues/202)).
 
 Larger pieces, which would hold up the fixes:

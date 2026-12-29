@@ -998,6 +998,12 @@ static void fix_service(RegNode& n) {
     for (auto& v : n.values) {
         if (upcase(v.name) != u"DEPENDONSERVICE") continue;
         strip_builtin_dependencies(v.data);
+        // BITS ends without the resource policies that this one gives out. It always runs on Windows, and only on demand here.
+        if (upcase(n.name) == u"BITS") {
+            const std::u16string_view more(u"BrokerInfrastructure\0", 21);
+            auto* p = reinterpret_cast<const u8*>(more.data());
+            v.data.insert(v.data.begin(), p, p + more.size() * 2);
+        }
     }
     // Without its triggers a service no longer starts because of a device, a network, a policy...
     std::erase_if(n.kids, [](auto& k) { return upcase(k->name) == u"TRIGGERINFO"; });
@@ -1528,9 +1534,12 @@ void registry_init(const std::string& root, const std::u16string& user_sid) {
     insert_kid(*system, ccs);
 
     mount_hive(user, u".DEFAULT", cfg + "DEFAULT");
-    auto s18 = make_node(u"S-1-5-18", true);
-    s18->link = u"\\REGISTRY\\USER\\.DEFAULT";
-    insert_kid(user, s18);
+    // Services that Windows runs as LocalService or NetworkService have the account of the system here (fix_service).
+    for (const char16_t* account : {u"S-1-5-18", u"S-1-5-19", u"S-1-5-20"}) {
+        auto k = make_node(account, true);
+        k->link = u"\\REGISTRY\\USER\\.DEFAULT";
+        insert_kid(user, k);
+    }
     // What the user has of HKEY_CLASSES_ROOT is a tree of its own, and Software\Classes a link to it. Windows reads the one and
     // programs write to the other.
     auto person = mount_hive(user, user_sid, root + "/Users/user/NTUSER.DAT");
@@ -1656,7 +1665,8 @@ void registry_init(const std::string& root, const std::u16string& user_sid) {
     set_sz(unknown, u"", u"PocketNT.File");
     command(ensure(unknown, u"Open", false), u"open");
     // Links, too: Windows asks which program is to open them when more than one has registered for them since the last choice.
-    command(ensure(ensure(ensure(*classes, u"AllProtocols", false), u"shell", false), u"openas", false), u"open");
+    // Those that ask for "open" by name need it there, too: it has "openas" alone.
+    for (const char16_t* verb : {u"openas", u"open"}) command(ensure(ensure(ensure(*classes, u"AllProtocols", false), u"shell", false), verb, false), u"open");
     // "Open with": Windows' own is made of XAML, and ends at once.
     RegNode& every = ensure(all, u"shell", false);
     for (RegNode* shell : {&unknown, &every}) {

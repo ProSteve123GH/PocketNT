@@ -87,6 +87,7 @@ if command -v zig >/dev/null; then
     guest mirrored -luser32 -lgdi32
     guest links -luser32
     guest terminal -Wl,--subsystem,windows
+    guest openmsi -lshell32
     guest closing -luser32
     guest framecaption -luser32 -lgdi32
     guest look -lgdi32 -luser32
@@ -94,6 +95,7 @@ if command -v zig >/dev/null; then
     guest winhooks -luser32
     guest focus -luser32
     guest ownclass -luser32
+    guest tray -lshell32 -luser32
     guest apphive -ladvapi32
     guest pipenames
     guest pipewhole
@@ -117,8 +119,10 @@ if command -v zig >/dev/null; then
     guest video -ld3d11 -ld3dcompiler_47 -ldxguid -luuid
     guest textscale -luser32 -lgdi32
     guest placement -luser32
+    guest taskbar -luser32
     guest awake -lpowrprof
     guest fibers
+    guest addresses
     guest connections -lws2_32 -lmswsock -liphlpapi -lsetupapi -lcfgmgr32
     guest opening -lshlwapi -luser32 -ladvapi32
     guest resources
@@ -128,6 +132,14 @@ if command -v zig >/dev/null; then
     guest volume
     guest usage
     guest limited -ladvapi32
+    guest poweroff -lntdll  # ends the tests that start the desktop
+    guest owners -ladvapi32
+    guest contexts -luser32
+    guest packet -luser32
+    guest scrolling -luser32
+    guest repaint -luser32
+    guest counters -lpdh -luser32
+    guest scaling -ld3d11 -ldxgi -ldxguid -luser32 -lgdi32
     guest disc
     guest scrolldc -lgdi32 -luser32
     guest rawinput -luser32
@@ -153,11 +165,13 @@ for n in "${names[@]}"; do
     for ((r = 1; r <= REPEAT; r++)); do
         env=${OLD_LINUX:+POCKETNT_OLD_LINUX=1}
         [ -n "${OLD_CPU:-}" ] && env+=" POCKETNT_OLD_CPU=1"
+        [ -n "${UNTRAPPED:-}" ] && env+=" POCKETNT_UNTRAPPED=1"
         [ "$n" = dpi ] && env+=" POCKETNT_DPI=192 POCKETNT_SCREEN_SIZE=2560x1600"
         # In a time zone of its own, so that the time test does not depend on the phone's.
+        # What the kernel logs of DLLs that something looked for in vain comes and goes, with the number of its process.
         # Output goes through a pipe, so it is in the ANSI code page; the tests print ASCII.
         adb shell "cd $PNT_DIR && TZ=Asia/Kolkata $env timeout 120 ./pocketnt --root rootfs cmd.exe /c C:\\\\t\\\\$n.cmd 2>&1; echo \"[exit \$?]\"" |
-            tr -d '\r' >"$tmp/$n.out"
+            tr -d '\r' | LC_ALL=C sed '/^<[0-9]*> \[hard error\]/d' >"$tmp/$n.out"
         if [ $update = 1 ]; then
             cp "$tmp/$n.out" "tests/guest/$n.expected"
             echo "recorded $n"

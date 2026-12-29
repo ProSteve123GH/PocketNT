@@ -372,6 +372,12 @@ void key(u8 vk, bool down, bool extended = false, char16_t types = 0, bool injec
     post_input(keyboard_target(), msg, legacy_vk, lp);
 }
 
+// A character that no key stands for comes as the key VK_PACKET, of which TranslateMessage makes WM_CHAR. WM_CHAR alone would do for
+// most programs, but some take only text that belongs to a key.
+void packet(Window* w, char16_t ch, bool down) {
+    post_input(w, down ? 0x100 : 0x101, 0xE7 | u64(ch) << 16, down ? 1 : 0xC0000001);
+}
+
 void character(u32 ch) {
     // When a low-level keyboard hook is active, synthesize real keystrokes for characters that map
     // to a key in the active layout so on-screen keyboards and Android IME commitText reach the hook.
@@ -387,14 +393,22 @@ void character(u32 ch) {
             return;
         }
     }
-    Window* w = keyboard_target();
-    if (ch > 0xFFFF) {
-        ch -= 0x10000;
-        post_input(w, 0x102, 0xD800 + (ch >> 10), 1);
-        post_input(w, 0x102, 0xDC00 + (ch & 0x3FF), 1);
+    if (ch == 8 || ch == 9 || ch == 13 || ch == 27) {  // these are keys, and programs look for them as such
+        key(static_cast<u8>(ch), true, false, static_cast<char16_t>(ch));
+        key(static_cast<u8>(ch), false);
         return;
     }
-    post_input(w, 0x102 /*WM_CHAR*/, ch, 1);
+    Window* w = keyboard_target();
+    auto put = [&](u32 unit) {
+        packet(w, static_cast<char16_t>(unit), true);
+        packet(w, static_cast<char16_t>(unit), false);
+    };
+    if (ch > 0xFFFF) {
+        put(0xD800 + ((ch - 0x10000) >> 10));
+        put(0xDC00 + ((ch - 0x10000) & 0x3FF));
+        return;
+    }
+    put(ch);
 }
 
 // The pointer left the window that asked to hear of it.
@@ -598,7 +612,7 @@ NTSYS(NtUserSendInput) {
             u64 extra = *gp<u64>(in + 16);
             bool up = flags & 2 /*KEYEVENTF_KEYUP*/;
             if (flags & 4 /*KEYEVENTF_UNICODE*/) {
-                if (!up) post_input(keyboard_target(), 0x102, scan, 1);
+                packet(keyboard_target(), static_cast<char16_t>(scan), !up);
             } else {
                 const bool extended = flags & 1;
                 if (flags & 8 /*KEYEVENTF_SCANCODE*/) vk = static_cast<u16>(vk_of_scan(scan | (extended ? 0xE000 : 0)));
@@ -644,6 +658,7 @@ NTSYS(NtUserTranslateMessage) {
     const u32 mods = key_modifiers(keys);
     Typed t = typed_by(vk, mods, keys[0x14] & 1);
     if (const char16_t ch = input_state().types[vk & 0xFF]; ch && !(mods & 6)) t = {std::u16string(1, ch), false};
+    if (vk == 0xE7 && q.packet) t = {std::u16string(1, q.packet), false};
     if (t.text.empty()) return 0;
     const bool alt = msg == 0x104;
     if (q.accent) t = {with_accent(q.accent, t.text[0]), false};
@@ -666,8 +681,9 @@ NTSYS(NtUserToUnicodeEx) {
     const u32 mods = key_modifiers(ks);
     Typed t = typed_by(vk, mods, ks[0x14] & 1);
     if (const char16_t ch = input_state().types[vk & 0xFF]; ch && !(mods & 6) && (input_state().keys[vk & 0xFF] & 0x80)) t = {std::u16string(1, ch), false};
-    if (t.text.empty()) return 0;
     Queue& q = queue_of(w32(c).tid);
+    if (vk == 0xE7 && q.packet) t = {std::u16string(1, q.packet), false};
+    if (t.text.empty()) return 0;
     if (q.accent) t = {with_accent(q.accent, t.text[0]), false};
     if (!(c.arg32(5) & 4)) q.accent = t.dead ? t.text[0] : 0;
     const u32 len = std::min<u32>(static_cast<u32>(n), static_cast<u32>(t.text.size()));

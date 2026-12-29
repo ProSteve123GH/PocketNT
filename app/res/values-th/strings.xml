@@ -134,6 +134,7 @@
     <string name="bar_desktop">ไปที่เดสก์ท็อป</string>
     <string name="no_window">เปิดโปรแกรมก่อน</string>
     <string name="no_shortcuts">หน้าจอหลักนี้ไม่รองรับทางลัด</string>
+    <string name="pointer_size">ขนาดตัวชี้: %1$d%%</string>
     <string name="mouse_dock">ปุ่มเมาส์</string>
     <string name="mouse_dock_off">แตะ: ปุ่มซ้าย สองนิ้ว: ปุ่มขวา แตะค้าง: ลาก</string>
     <string name="mouse_left">ซ้าย</string>

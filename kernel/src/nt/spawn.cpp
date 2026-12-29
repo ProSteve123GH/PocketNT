@@ -322,6 +322,9 @@ NTSYS(NtCreateUserProcess) {
     }
     while (!image_nt.empty() && image_nt.back() == 0) image_nt.pop_back();
     if (image_nt.empty()) return st::INVALID_PARAMETER;
+    // A 32-bit program that starts our shell, as for a package, means the copy in SysWOW64. That is for ARM64, too, and would take the DLLs
+    // beside it, which are for x86.
+    if (upcase(image_nt) == u"\\??\\C:\\WINDOWS\\SYSWOW64\\PNTSHELL.EXE") image_nt = u"\\??\\C:\\Windows\\System32\\pntshell.exe";
 
     // The image must be one we can run.
     NTSTATUS s;

@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.2.11 (not released yet)
+## 0.2.11
 
 - **x64 and 32-bit programs that ended at random** with an access violation (0xC0000005): when several threads wrote at the same moment to memory that also holds translated code, as programs that make their own code while they run do, one of the writes was refused
   ([#416](https://github.com/everettjf/PocketNT/issues/416)).
@@ -14,6 +14,53 @@
 - **Less work while nothing happens**: a signal wakes only the threads that wait for it. By ringnow, [#425](https://github.com/everettjf/PocketNT/pull/425).
 - **Services of programs that depend on Windows' own drivers** can start, and a wrong way to set a window's pointers is refused as on Windows. By ringnow, [#422](https://github.com/everettjf/PocketNT/pull/422) and [#421](https://github.com/everettjf/PocketNT/pull/421).
 - **Start opens what it finds.** After a program was installed, Enter in the search could say that Windows cannot find it, although it was in the list.
+- **Videos in PotPlayer are no longer green**, nor in other players that hand pictures to the graphics card as decoders make them (NV12)
+  ([#429](https://github.com/everettjf/PocketNT/issues/429)). A picture that a program wants shown as it is, not stretched to its window, is shown like that.
+- **Device Manager and Computer Management open** instead of ending with the error 0xC015000F, and so do other programs that use a style of their own
+  for some of their windows. The list of devices is still empty ([#450](https://github.com/everettjf/PocketNT/issues/450)).
+- **Not fixed yet**: Task Manager still shows 0 % for the processor most of the time ([#238](https://github.com/everettjf/PocketNT/issues/238)). The counters that it asks for are right now, and other programs that read them get true values; what Task Manager misses is not known yet.
+- **WordCraft and other programs that draw frame by frame no longer freeze** after their first picture
+  ([#447](https://github.com/everettjf/PocketNT/issues/447)), and take what is typed with Android's keyboard.
+- **ShareX captures a region** of the screen, and windows without a picture of their own have a title bar that is not transparent
+  ([#367](https://github.com/everettjf/PocketNT/issues/367)).
+- **More programs open web pages**: those that ask Windows to "open" a link by that word got an error when no browser had been chosen. Geekbench 7
+  could not show its results for that reason ([#411](https://github.com/everettjf/PocketNT/issues/411)).
+- **Folders of Windows and of programs belong to the system**, as programs expect that check it before they install a service there: Argus' privileged
+  service works ([#435](https://github.com/everettjf/PocketNT/issues/435)).
+- **Lists and texts have their scroll bars**: windows drawn in Windows' present style showed an empty strip in their place, and programs that asked where a
+  scroll bar stands got no answer, so that MetaTrader 5 and others did not scroll as they should
+  ([#242](https://github.com/everettjf/PocketNT/issues/242)). They are dark in dark programs.
+- **Another taskbar can take the place of PocketNT's**, without the two flickering ([#408](https://github.com/everettjf/PocketNT/issues/408),
+  [#452](https://github.com/everettjf/PocketNT/issues/452)). Ours comes back when the program with the other one ends.
+- **Minimized windows leave no small title bars** at the bottom of the screen ([#396](https://github.com/everettjf/PocketNT/issues/396)), and dialogs open within the
+  screen, also when it is upright.
+- **Scripts see that they are run by an administrator**, whichever of the usual ways they ask (`fltmc`, `fsutil dirty query`, `reg query HKU\S-1-5-19`), and
+  that they are not when they were started without those rights ([#442](https://github.com/everettjf/PocketNT/issues/442)).
+- **Run without administrator rights in Start**: hold a program, or click it with the right button
+  ([#412](https://github.com/everettjf/PocketNT/issues/412)).
+- **Laragon works**, with Apache and PHP, and its pages open in Edge ([#452](https://github.com/everettjf/PocketNT/issues/452)). It stood still after its start, as other programs made with Lazarus could,
+  since it was told only once that there is something to do. **Apache for Windows** answered one request and no more, or waited for a browser that had
+  connected ahead.
+- **x64 and 32-bit programs that still ended at random** on phones with Linux 5.10, as those with a Snapdragon 8+ Gen 1 or a Dimensity 8000, and
+  32-bit programs such as Telegram on any phone. By asidko, [#467](https://github.com/everettjf/PocketNT/pull/467) and [#465](https://github.com/everettjf/PocketNT/pull/465).
+- **Icons next to the clock** are back: programs that go on there after they are closed, such as KeePassXC and Steam, were out of reach, and their
+  notifications were not shown ([#457](https://github.com/everettjf/PocketNT/issues/457)). By asidko, [#460](https://github.com/everettjf/PocketNT/pull/460), which also keeps the processor's counters right for programs that watch them for long.
+- **Telegram's installer and others made with a recent Inno Setup** open. By asidko, [#462](https://github.com/everettjf/PocketNT/pull/462).
+- **Files can be moved between C: and D:**, and **32-bit programs open `.msi` files**. By asidko, [#459](https://github.com/everettjf/PocketNT/pull/459) and [#470](https://github.com/everettjf/PocketNT/pull/470).
+- **Our taskbar takes its room back** when a program with its own one has ended ([#408](https://github.com/everettjf/PocketNT/issues/408)). By asidko, [#466](https://github.com/everettjf/PocketNT/pull/466).
+- **The pointer no longer flickers with *Mouse and trackpad for Windows only***: the app took the mouse and let it go again, without end, on some phones
+  ([#468](https://github.com/everettjf/PocketNT/issues/468)).
+- **The desktop does not wait a minute** for a service of Windows that has ended, as on a phone with an Exynos 850, where the service for accounts ends at every
+  start ([#461](https://github.com/everettjf/PocketNT/issues/461)). Why it does is not known yet.
+- **For tablets with HarmonyOS** on which Windows ended before the desktop: their Android side seems to answer Windows' system calls itself, and
+  PocketNT goes another way there now ([#471](https://github.com/everettjf/PocketNT/issues/471)). We have no such tablet, so please tell us how far it gets.
+- **Icons in all their colours**: of a program that brings the same icon with 16, 256 and all colours, the one with 16 was shown, with jagged edges, as with
+  Everything and Huorong ([#440](https://github.com/everettjf/PocketNT/issues/440)).
+- **The pointer can be smaller or larger**: with the mouse on, the menu's *More* has *Pointer size*, from 50 to 150 % ([#308](https://github.com/everettjf/PocketNT/issues/308)).
+- **A report is ready much sooner**: a long log is gone through about twenty times as fast ([#430](https://github.com/everettjf/PocketNT/issues/430)).
+- **Installers that load with Windows' own service for it** (BITS) get their answer at once instead of after two minutes, and go on by themselves. Adding a download
+  to the service does not work yet. Click-to-Run setups of Office use it: they load and unpack all of Office now, but cannot finish, since the service for
+  licenses does not stay up ([#280](https://github.com/everettjf/PocketNT/issues/280), [#414](https://github.com/everettjf/PocketNT/issues/414)).
 - **Better Thai.** By Thakonkert, [#426](https://github.com/everettjf/PocketNT/pull/426).
 
 ## 0.2.10

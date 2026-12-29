@@ -14,6 +14,7 @@
 #include "accounts.hpp"
 #include "alpc.hpp"
 
+#include <set>
 #include <unistd.h>
 
 #include <algorithm>
@@ -887,8 +888,16 @@ bool wait_for_service(const std::u16string& name) {
     if (!win32k::want_services()) return false;
     if (accounts) wait_for_logon();
     if (port == u"EVENTLOG") win32k::want_event_log();  // not one of those that start by themselves
-    // The services are other processes, which wake nobody here when they create a name.
-    for (int i = 0, late = 0; i < 1000; ++i) {
+    // The services are other processes, which wake nobody here when they create a name. Who was not there after 15 seconds has most likely
+    // ended, and RPC asks four times: only the first one waits that long, or the desktop would come a minute later (#461).
+    static std::mutex missed_mu;
+    static std::set<std::u16string> missed;
+    int turns = 1000;
+    {
+        std::lock_guard lk(missed_mu);
+        if (missed.count(port)) turns = 30;
+    }
+    for (int i = 0, late = 0; i < turns; ++i) {
         {
             std::lock_guard lk(wait_mutex());
             Guard g;
@@ -903,6 +912,10 @@ bool wait_for_service(const std::u16string& name) {
             }
         }
         ::usleep(15000);
+    }
+    {
+        std::lock_guard lk(missed_mu);
+        missed.insert(port);
     }
     PN_INFO("[port] Windows' services did not come up for %s", narrow(name).c_str());
     return false;

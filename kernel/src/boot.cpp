@@ -687,8 +687,9 @@ static std::u16string fewer_processes(const std::u16string& image, const std::u1
     u64 p = proc.peb ? proc.peb : alloc_guest(g_wow ? 0x2000 : 0x1000);
     proc.peb = p;
     *gp<u64>(p + peb::Mutant) = ~0ull;
-    // BitField: IsProtectedProcess, IsProtectedProcessLight
-    if (spec.protection) *gp<u8>(p + 3) |= (spec.protection & 7) == 1 ? 0x42 : 0x02;
+    // BitField: IsProtectedProcessLight. Not IsProtectedProcess, with which user32.dll does not start; who asks for the
+    // protection gets it.
+    if ((spec.protection & 7) == 1) *gp<u8>(p + 3) |= 0x40;
     proc.protection = static_cast<u8>(spec.protection);
     *gp<u64>(p + peb::ImageBaseAddress) = eb;
     *gp<u32>(p + peb::NumberOfProcessors) = g_config.cpus;
