@@ -1264,8 +1264,9 @@ NTSYS(NtAlpcSendWaitReceivePort) {
         } else {
             p->queue.pop_front();
             // A server's threads work on messages at the same time. By this number the one that learns that the client is
-            // gone knows how many others it has to wait for, before it frees what it has of the client.
-            if (m->to_server) in.sequence = ++m->client->taken;
+            // gone knows how many others it has to wait for, before it frees what it has of the client. The request to connect
+            // is none of them: with it counted, the wait never ends.
+            if (m->to_server && m->type != LPC_CONNECTION_REQUEST) in.sequence = ++m->client->taken;
         }
         trace("receives from", p, m->id, m->type, m->data.size());
         take(m, in);

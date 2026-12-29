@@ -333,6 +333,15 @@ void receive_sent(Call& c, Queue& q) {
         case Sent::Fit:
             if (w) fit_window(c, w);
             break;
+        case Sent::Show:
+            show_window(c, w, s->msg);
+            break;
+        case Sent::Place: {
+            const i32 after = static_cast<i32>(s->wp);
+            const bool lost = (after < -2 || after > 1) && !window(s->wp);  // the window to go behind is no more: the order stays
+            set_window_pos(c, w, s->wp, s->at.left, s->at.top, s->at.width(), s->at.height(), s->msg | (lost ? 0x4 /*SWP_NOZORDER*/ : 0));
+            break;
+        }
         case Sent::Deactivate:
             deactivate(c, q, s->wp);
             break;
@@ -492,8 +501,9 @@ static bool carry(Window* w, u32 msg, u64 wp, u64& lp, u64& text) {
     return true;
 }
 
-static void push_sent(Queue& to, Sent::Kind kind, u64 hwnd, u32 msg, u64 wp, u64 lp, u64 text = 0) {
+static void push_sent(Queue& to, Sent::Kind kind, u64 hwnd, u32 msg, u64 wp, u64 lp, u64 text = 0, const Rect& at = {}) {
     auto* s = shm_new<Sent>();
+    s->at = at;
     s->text = text;
     s->kind = kind;
     s->hwnd = hwnd;
@@ -506,6 +516,12 @@ static void push_sent(Queue& to, Sent::Kind kind, u64 hwnd, u32 msg, u64 wp, u64
 
 void fit_later(Window* w) {
     if (Queue* q = w->tid ? find_queue(w->tid) : nullptr) push_sent(*q, Sent::Fit, w->hwnd, 0, 0, 0);
+}
+
+bool leave_to_thread(Call& c, Window* w, Sent::Kind kind, u32 what, u64 after, const Rect& at) {
+    Queue* q = w->tid != self(c) ? find_queue(w->tid) : nullptr;
+    if (q) push_sent(*q, kind, w->hwnd, what, after, 0, 0, at);
+    return q != nullptr;
 }
 
 void send_notify(Window* w, u32 msg, u64 wp, u64 lp) {

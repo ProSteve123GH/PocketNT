@@ -557,6 +557,7 @@ NTSYS(NtUserSetWindowPlacement) {
     if (!w || !p) return 0;
     Rect r = from_work_area(w, *gp<Rect>(p + 0x1c), 1);
     u32 cmd = *gp<u32>(p + 8);
+    const bool later = *gp<u32>(p + 4) & 4;  // WPF_ASYNCWINDOWPLACEMENT
     if (!w->child()) {  // somewhere it can be seen
         i32 dx = std::max(std::min(r.left, screen_w() - 60), 60 - r.width()) - r.left;
         i32 dy = std::max(std::min(r.top, screen_h() - 30), 0) - r.top;
@@ -565,8 +566,8 @@ NTSYS(NtUserSetWindowPlacement) {
     w->normal = r;
     w->have_normal = true;
     if (!(w->style() & (WS_MINIMIZE | WS_MAXIMIZE)))
-        set_window_pos(c, w, 0, r.left, r.top, r.width(), r.height(), 0x14);
-    if (!w->dead) show_window(c, w, cmd);
+        set_window_pos(c, w, 0, r.left, r.top, r.width(), r.height(), 0x14 | (later ? SWP_ASYNCWINDOWPOS : 0));
+    if (!w->dead) later ? show_window_async(c, w, cmd) : void(show_window(c, w, cmd));
     return 1;
 }
 

@@ -941,6 +941,7 @@ void thread_gone(u32 tid) {
 
 bool set_window_pos(Call& c, Window* w, u64 hafter, i32 x, i32 y, i32 cx, i32 cy, u32 flags) {
     if (!w || w == state().desktop || w->dead) return false;
+    if ((flags & SWP_ASYNCWINDOWPOS) && leave_to_thread(c, w, Sent::Place, flags, hafter, Rect{x, y, x + cx, y + cy})) return true;
     if (w->maximized_bare && (flags & 0x23) == 0x23 && (w->style() & (WS_MAXIMIZE | WS_CAPTION)) == (WS_MAXIMIZE | WS_CAPTION)) {
         // It has got its caption since, as Visual Studio's window does: now it leaves the taskbar free.
         w->maximized_bare = false;
@@ -1160,6 +1161,10 @@ bool show_window(Call& c, Window* w, u32 cmd) {
     return was;
 }
 
+void show_window_async(Call& c, Window* w, u32 cmd) {
+    if (!leave_to_thread(c, w, Sent::Show, cmd)) show_window(c, w, cmd);
+}
+
 // NtUserSetDialogPointer(hwnd, DLG*): a window became a dialog. user32 finds its own data
 // for it where DWLP_DLGPROC is.
 NTSYS(NtUserSetDialogPointer) {
@@ -1185,7 +1190,7 @@ NTSYS(NtUserShowWindow) {
 NTSYS(NtUserShowWindowAsync) {
     Window* w = window(c.arg(0));
     if (!w) return 0;
-    show_window(c, w, c.arg32(1));
+    show_window_async(c, w, c.arg32(1));
     return 1;  // it was begun; not, as for NtUserShowWindow, whether it was seen before
 }
 

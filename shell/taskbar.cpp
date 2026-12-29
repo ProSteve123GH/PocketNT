@@ -31,7 +31,11 @@ struct Button {
 };
 static HWND g_window, g_desktop, g_active, g_tip;
 static std::vector<Button> g_buttons;
-static std::vector<HWND> g_put_away;  // by Show desktop, to come back
+struct PutAway {
+    HWND window;
+    bool gone;  // seen minimized since: a program that hangs does it later, or never
+};
+static std::vector<PutAway> g_put_away;  // by Show desktop, to come back
 static HANDLE g_ready;
 static UINT g_shell_hook;
 static int g_edge;  // left free at both sides
@@ -168,6 +172,7 @@ static void refresh() {
     for (size_t i = now.size(); i-- > 0;)
         if (std::none_of(g_buttons.begin(), g_buttons.end(), [&](const Button &b) { return b.window == now[i]; }))
             g_buttons.push_back({now[i], false});
+    for (PutAway &p : g_put_away) p.gone |= IsIconic(p.window) != 0;
     HWND front = GetForegroundWindow();
     // The window in front stays marked under the shell's own popups.
     DWORD process = 0;
@@ -368,17 +373,19 @@ void bring(HWND w) {
 }
 
 static void show_desktop() {
-    std::vector<HWND> open;
+    refresh();
+    auto asked = [](HWND w) { return std::any_of(g_put_away.begin(), g_put_away.end(), [&](const PutAway &p) { return p.window == w && !p.gone; }); };
+    std::vector<PutAway> open;
     for (const Button &b : g_buttons)
-        if (!IsIconic(b.window)) open.push_back(b.window);
+        if (!IsIconic(b.window) && !asked(b.window)) open.push_back({b.window, false});
     if (!open.empty()) {
-        for (HWND w : open) ShowWindowAsync(w, SW_MINIMIZE);
+        for (const PutAway &p : open) ShowWindowAsync(p.window, SW_SHOWMINNOACTIVE);  // each at its own time: none may bring the next one to the front
         g_put_away = open;
         g_active = nullptr;
         if (g_desktop) SetForegroundWindow(g_desktop);
     } else {
-        for (HWND w : g_put_away)
-            if (IsWindow(w) && IsIconic(w)) ShowWindowAsync(w, SW_RESTORE);
+        for (const PutAway &p : g_put_away)
+            if (IsIconic(p.window) || !p.gone) ShowWindowAsync(p.window, SW_RESTORE);
         g_put_away.clear();
     }
     changed();
@@ -393,7 +400,7 @@ static void snap(int key) {
     if (key == VK_DOWN) ShowWindowAsync(w, IsZoomed(w) ? SW_RESTORE : SW_MINIMIZE);
     if (key == VK_UP && (style & WS_MAXIMIZEBOX)) ShowWindowAsync(w, SW_MAXIMIZE);
     if ((key == VK_LEFT || key == VK_RIGHT) && (style & WS_THICKFRAME)) {
-        if (IsZoomed(w)) ShowWindow(w, SW_RESTORE);
+        if (IsZoomed(w)) ShowWindowAsync(w, SW_RESTORE);
         RECT r = ui::work_area();
         int half = (r.right - r.left) / 2, edge = 7;  // the frame's part that cannot be seen
         SetWindowPos(w, nullptr, (key == VK_LEFT ? r.left : r.left + half) - edge, r.top, half + 2 * edge, r.bottom - r.top + edge,

@@ -256,6 +256,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `winhooks` | Window hooks, and the hook of the message loop |
 | `focus` | The focus and the keys go to a child window of another thread, as WebView2's page is |
 | `hotkeys` | Hot keys and the shell hook |
+| `hung` | Programs that no longer answer do not stop the taskbar, nor who asks for their windows without waiting |
 | `tray` | An icon and a message in the notification area, and what the taskbar tells of its place |
 | `idle` | How long the user has been away: every kind of input counts |
 | `clip` | A program keeps the mouse in a part of the screen, until it lets go or another one comes to the front |
