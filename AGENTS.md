@@ -77,7 +77,7 @@ session holds fails with a conflict — coordinate before proceeding. When you a
 your claims with `python3 scripts/handoff.py release <session-id>` and leave a note with
 `python3 scripts/handoff.py say <session-id> "<message>"`. To hand a bug or decision to another
 session, use `python3 scripts/handoff.py flag <session-id> "<description>" [file...]` and
-`python3 scripts/handoff.py resolve <session-id> <issue-id>` when it is fixed.
+`python3 scripts/handoff.py resolve <session-id> <issue-id>` when it is fixed. Register your role and session ID with `python3 scripts/handoff.py register <role> <session-id>` so the session registry (Role | Session ID | Last seen) stays current.
 
-`handoff.md` is the shared, gitignored log — never commit it. If you know another Orchestrator
+`handoff.md` and `handoff.lock` are both gitignored — `handoff.lock` guards concurrent writes automatically (no action needed by sessions). Never commit `handoff.md`. If you know another Orchestrator
 session's ID and need an immediate reply, send it a prompt with `tools.opencode.session.prompt`.

@@ -18,6 +18,7 @@ refers/
 .DS_Store
 TODO
 handoff.md
+handoff.lock
 tasks/
 *.log
 build-apk/

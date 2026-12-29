@@ -264,7 +264,7 @@ with `python3 scripts/handoff.py claim <session-id> <file> ...`. Release claims 
 `python3 scripts/handoff.py release <session-id>` and leave notes with
 `python3 scripts/handoff.py say <session-id> "<message>"`. `handoff.md` is gitignored — never
 commit it. Note that `status` is a full snapshot (git state plus unclaimed/conflicting edits and
-open issues), and `flag`/`resolve` track bugs/decisions between Orchestrator sessions.
+open issues), and `flag`/`resolve` track bugs/decisions between Orchestrator sessions. Register your role and session ID with `python3 scripts/handoff.py register <role> <session-id>` so the session registry (Role | Session ID | Last seen) stays current. `handoff.py` now uses `flock` (`handoff.lock`) to guard concurrent writes, so updates are safe.
 
 ## Troubleshooting
 
