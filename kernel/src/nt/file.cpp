@@ -635,6 +635,12 @@ static NTSTATUS fill_file_info(File* f, u32 cls, u64 buf, u32 len, u32& written)
             std::memcpy(gp<void>(buf + 24), name, bytes);
             return st::SUCCESS;
         }
+        case 28: {  // FileCompressionInformation: host files are uncompressed
+            if (!need(16)) return st::INFO_LENGTH_MISMATCH;
+            std::memset(gp<void>(buf), 0, 16);
+            if (have) *gp<i64>(buf) = sb.st_size;
+            return st::SUCCESS;
+        }
         case 34: {  // FileNetworkOpenInformation
             if (!need(0x38)) return st::INFO_LENGTH_MISMATCH;
             std::memset(gp<void>(buf), 0, 0x38);
@@ -1437,6 +1443,33 @@ NTSYS(NtFsControlFile) {
     if (!f->host_path.empty()) {
         switch (c.arg32(5)) {
         case 0x900EB: return file_usn(c, f);  // FSCTL_READ_FILE_USN_DATA
+        case 0x9003C:  // FSCTL_GET_COMPRESSION: COMPRESSION_FORMAT_NONE
+            if (c.arg32(9) < 2) return st::INFO_LENGTH_MISMATCH;
+            if (!c.arg(8)) return st::INVALID_PARAMETER;
+            *gp<u16>(c.arg(8)) = 0;
+            complete_io(c, c.arg(1), c.arg(4), st::SUCCESS, 2);
+            return st::SUCCESS;
+        case 0x940CF: {  // FSCTL_QUERY_ALLOCATED_RANGES
+            if (c.arg32(7) < 16 || !c.arg(6)) return st::INVALID_PARAMETER;
+            const i64 req_off = *gp<i64>(c.arg(6));
+            const i64 req_len = *gp<i64>(c.arg(6) + 8);
+            if (req_off < 0 || req_len < 0) return st::INVALID_PARAMETER;
+            struct stat sb;
+            if (::stat(f->host_path.c_str(), &sb) != 0) return errno_status(errno);
+            const i64 file_size = sb.st_size;
+            const i64 req_end = req_len > INT64_MAX - req_off ? INT64_MAX : req_off + req_len;
+            const i64 end = std::min<i64>(file_size, req_end);
+            if (req_len == 0 || req_off >= file_size || end <= req_off) {
+                complete_io(c, c.arg(1), c.arg(4), st::SUCCESS, 0);
+                return st::SUCCESS;
+            }
+            if (c.arg32(9) < 16) return st::BUFFER_TOO_SMALL;
+            if (!c.arg(8)) return st::INVALID_PARAMETER;
+            *gp<i64>(c.arg(8)) = req_off;
+            *gp<i64>(c.arg(8) + 8) = end - req_off;
+            complete_io(c, c.arg(1), c.arg(4), st::SUCCESS, 16);
+            return st::SUCCESS;
+        }
         case 0x900A4: return set_link(c, *f);
         case 0x900A8: return get_link(c, *f);
         case 0x900AC: return delete_link(c, *f);

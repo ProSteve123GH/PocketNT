@@ -600,6 +600,7 @@ void touch_does(Window* w, u64 hit, i32 x, i32 y) {
 // click activate the window, sets the cursor. False when the event goes nowhere.
 bool resolve_mouse(Call& c, Queue& q, Msg& m) {
     m.raw = false;
+    if (m.still && (m.x != input_state().x || m.y != input_state().y)) return false;  // the mouse has moved since, and that was told
     Window* w = q.capture ? window(q.capture) : window_from_point(m.x, m.y);
     bool captured = q.capture && w;
     if (!w) return false;
@@ -644,6 +645,7 @@ bool resolve_mouse(Call& c, Queue& q, Msg& m) {
             if (!behind) return false;
             w = behind;
         }
+        if (m.still) check_leave(m.x, m.y, w);
         // The frame is drawn here, not by the program: its buttons work even where the theme's own layout
         // of them says caption. Where the client area covers the frame, the program decides.
         const Rect& cr = w->client();
@@ -783,6 +785,7 @@ bool take_input(Call& c, Queue& q, u64 hwnd, u32 lo, u32 hi, bool remove, Msg& m
 
 bool next_message(Call& c, Queue& q, u64 hwnd, u32 lo, u32 hi, bool remove, Msg& m) {
     receive_sent(c, q);
+    look_under_mouse();
     if (!q.events.empty()) deliver_events(c, q);
     if (lo == 0 && hi == 0) {
         looked_at(q, ~0u);

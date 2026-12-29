@@ -218,7 +218,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | Test | What it checks |
 | --- | --- |
 | `graphics` | Windows with Direct3D (both present models), Direct2D and DirectWrite, and DirectComposition: pixels on the screen, with WARP and with the GPU |
-| `gpu` | 42 scenes, drawn with WARP and with the GPU and compared. `gpu.exe SCENE -v` runs one, `gpu.exe -b` measures frame times |
+| `gpu` | 45 scenes, drawn with WARP and with the GPU and compared. `gpu.exe SCENE -v` runs one, `gpu.exe -b` measures frame times |
 | `direct3d` | Direct3D 12 (30 frames) and Direct3D 9 in a window, by WARP |
 | `display` | The display through `QueryDisplayConfig` and DXGI and the pace of `WaitForVBlank` |
 | `signed` | Windows' own files are signed: their catalogs, and the database that finds the right one |
@@ -259,6 +259,8 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `tray` | An icon and a message in the notification area, and what the taskbar tells of its place |
 | `idle` | How long the user has been away: every kind of input counts |
 | `clip` | A program keeps the mouse in a part of the screen, until it lets go or another one comes to the front |
+| `guards` | Several threads come to one guard page at once: one gets the exception, the others go on |
+| `resting` | The mouse rests, and the window under it changes: it hears of the mouse, as when that moves |
 | `maximize` | `SC_MAXIMIZE` sent to a hidden window, with and without the maximized style |
 | `look` | What windows and controls look like; pictures stretched and scrolled |
 

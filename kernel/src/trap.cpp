@@ -481,37 +481,42 @@ static bool pass_over(ucontext_t* uc, u64 addr) {
 static void on_sigsys(int, siginfo_t* si, void* ucv);
 
 static void on_fault(int sig, siginfo_t* si, void* ucv) {
-    if (auto* at = static_cast<ucontext_t*>(ucv); g_untrapped && sig == SIGILL && !host_pc(at->uc_mcontext.pc) && is_service_call(*gp<u32>(at->uc_mcontext.pc))) {
-        at->uc_mcontext.pc += 4;  // as after an svc
-        return on_sigsys(sig, si, ucv);
-    }
     ENTER_HOST();
     auto* uc = static_cast<ucontext_t*>(ucv);
+    if (g_untrapped && sig == SIGILL && !host_pc(uc->uc_mcontext.pc) && is_service_call(*gp<u32>(uc->uc_mcontext.pc))) {
+        uc->uc_mcontext.pc += 4;  // as after an svc
+        return on_sigsys(sig, si, ucv);
+    }
     u64 pc = uc->uc_mcontext.pc;
+    const u64 at = reinterpret_cast<u64>(si->si_addr);
+    const bool write = fault_esr(uc) >> 6 & 1;
     // Whether there is memory we know ourselves. si_code may be wrong: Android's Linux 5.10 says SEGV_MAPERR for every fault of a process
     // with several threads.
-    const StackGrowth grown = sig == SIGSEGV ? grow_stack(reinterpret_cast<u64>(si->si_addr)) : StackGrowth::None;
+    const StackGrowth grown = sig == SIGSEGV ? grow_stack(at) : StackGrowth::None;
     if (grown == StackGrowth::Done || (grown == StackGrowth::Overflow && host_pc(pc))) return;
-    const u64 at = reinterpret_cast<u64>(si->si_addr);
-    const bool write_stopped = (g_ec || g_wow) && sig == SIGSEGV && fault_esr(uc) >> 6 & 1;
-    if (const auto why = write_stopped ? AddressSpace::get().stopped(at) : AddressSpace::Stopped::Other; why != AddressSpace::Stopped::Other) {
-        if (why == AddressSpace::Stopped::Before) return;
+    if (sig == SIGSEGV && write && AddressSpace::get().clean(at)) {
         if (host_pc(pc)) return about_to_write(at, 1);
         if (t_self && t_self->writes_code) return AddressSpace::get().mark(at, 1, false);
         leave_piece(uc);
         leave_detour(uc, true);
         return raise_code_written(uc, at);
     }
+    // The guard goes first: of several threads that come to such a page at once one gets the exception, and for the others it is open then.
+    bool guarded = false;
+    if (sig == SIGSEGV && grown == StackGrowth::None) {
+        guarded = !t_stand && !host_pc(pc) && AddressSpace::get().clear_guard(at);
+        if (!guarded && AddressSpace::get().allowed_since(at, write ? PROT_WRITE : at == pc ? PROT_EXEC : PROT_READ)) return;
+    }
     if (Stand* s = t_stand; s && (sig == SIGSEGV || sig == SIGBUS)) {
-        s->sig = sig, s->code = si->si_code, s->addr = reinterpret_cast<u64>(si->si_addr);
+        s->sig = sig, s->code = si->si_code, s->addr = at;
         siglongjmp(s->back, 1);
     }
-    if (sig == SIGSEGV && host_pc(pc) && pass_over(uc, reinterpret_cast<u64>(si->si_addr))) return;
+    if (sig == SIGSEGV && host_pc(pc) && pass_over(uc, at)) return;
     if (host_pc(pc) || !g_ntdll.KiUserExceptionDispatcher) dump_and_die(strsignal(sig), si, uc);
     leave_piece(uc);
     leave_detour(uc, true);
     pc = uc->uc_mcontext.pc;
-    u64 addr = reinterpret_cast<u64>(si->si_addr);
+    u64 addr = at;
     int code = si->si_code;
     bool stood = false;
     if ((g_ec || g_wow) && sig == SIGBUS && code == BUS_ADRALN && run_unaligned(uc)) return tell_translator(uc);
@@ -526,6 +531,7 @@ static void on_fault(int sig, siginfo_t* si, void* ucv) {
         } else {
             t_stand = nullptr;
             sig = s.sig, code = s.code, addr = s.addr, stood = true;
+            guarded = sig == SIGSEGV && AddressSpace::get().clear_guard(addr);
         }
     }
 
@@ -536,15 +542,14 @@ static void on_fault(int sig, siginfo_t* si, void* ucv) {
         case SIGBUS: {
             if (grown == StackGrowth::Overflow) {
                 rec.ExceptionCode = st::STACK_OVERFLOW;
-            } else if (sig == SIGSEGV && AddressSpace::get().clear_guard(addr)) {
+            } else if (guarded) {
                 rec.ExceptionCode = st::GUARD_PAGE_VIOLATION;
             } else if (sig == SIGBUS && code == BUS_ADRALN) {
                 rec.ExceptionCode = st::DATATYPE_MISALIGNMENT;
             } else {
                 rec.ExceptionCode = st::ACCESS_VIOLATION;
             }
-            u64 esr = fault_esr(uc);
-            u64 kind = addr == pc ? 8 : ((esr >> 6) & 1);  // execute, write, read
+            u64 kind = addr == pc ? 8 : write;  // execute, write, read
             if (stood) kind = !atomic_only_reads(*gp<u32>(pc));
             rec.NumberParameters = 2;
             rec.ExceptionInformation[0] = kind;
