@@ -62,3 +62,22 @@ Each agent knows its own model reference as `providerID/modelID` (e.g. `adaption
 - The `🤖 Agent:` line goes in the message body, NOT in the commit title.
 - The `Co-Authored-By:` trailer goes after the message body, separated by a blank line (standard git trailer format).
 - Human commits (if any) do not need attribution.
+
+## Session coordination
+
+**Orchestrator agents only.** Subagents (Code Worker, Docs Writer, Debugger, Tester, Code
+Reviewer, Architect) must not use this protocol or `tools.opencode.session.prompt` — they
+report back to their parent orchestrator, which handles cross-session coordination.
+
+When several Orchestrator sessions work in this repository at the same time, start with
+`python3 scripts/handoff.py status` — it prints the current git state, working-tree changes,
+unclaimed or conflicting edits, active claims, open issues, and messages. Before editing any
+file, claim it with `python3 scripts/handoff.py claim <session-id> <file> ...`. A claim another
+session holds fails with a conflict — coordinate before proceeding. When you are done, release
+your claims with `python3 scripts/handoff.py release <session-id>` and leave a note with
+`python3 scripts/handoff.py say <session-id> "<message>"`. To hand a bug or decision to another
+session, use `python3 scripts/handoff.py flag <session-id> "<description>" [file...]` and
+`python3 scripts/handoff.py resolve <session-id> <issue-id>` when it is fixed.
+
+`handoff.md` is the shared, gitignored log — never commit it. If you know another Orchestrator
+session's ID and need an immediate reply, send it a prompt with `tools.opencode.session.prompt`.

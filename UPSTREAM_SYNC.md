@@ -243,6 +243,7 @@ If the automation sends a prompt while a previous sync/build is still in progres
 
 When a new commit or release is detected:
 
+0. Run `python3 scripts/handoff.py status` and claim any files you are about to edit (Orchestrator only).
 1. Automation fires (model-free), sends a prompt to this session.
 2. Orchestrator runs `python3 scripts/sync_fork.py` if a new commit was detected.
    - On exit 0: done, continue.
@@ -250,6 +251,20 @@ When a new commit or release is detected:
 3. Orchestrator runs `python3 scripts/build_release.py {tag}` if a new release was detected.
 4. Handle duplicate prompts by checking current state before acting.
 5. If blocked or unsure, stop and report instead of spinning.
+
+## Session Coordination
+
+**Orchestrator-only.** Subagents (Code Worker, Docs Writer, Debugger, Tester, Code Reviewer,
+Architect) must not call `handoff.py` or `tools.opencode.session.prompt`; they report to their
+parent orchestrator, which handles cross-session coordination.
+
+Other Orchestrator sessions may be working in `/root/PocketNT` at the same time. At the start
+of a run, check `python3 scripts/handoff.py status` and claim any files you are about to edit
+with `python3 scripts/handoff.py claim <session-id> <file> ...`. Release claims with
+`python3 scripts/handoff.py release <session-id>` and leave notes with
+`python3 scripts/handoff.py say <session-id> "<message>"`. `handoff.md` is gitignored — never
+commit it. Note that `status` is a full snapshot (git state plus unclaimed/conflicting edits and
+open issues), and `flag`/`resolve` track bugs/decisions between Orchestrator sessions.
 
 ## Troubleshooting
 
