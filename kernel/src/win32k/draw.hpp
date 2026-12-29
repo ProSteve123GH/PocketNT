@@ -87,8 +87,9 @@ void draw_line(Dc& d, i32 x0, i32 y0, i32 x1, i32 y1, u32 pixel);
 // Copies or combines a source rectangle (null: none), stretching. op: a pixel function of
 // (source, destination) in place of the raster operation.
 using PixelOp = std::function<u32(u32, u32)>;
+using RowOp = void (*)(u32* dst, const u32* src, i32 n, u64 ctx);
 void blit(Dc& dst, i32 x, i32 y, i32 cx, i32 cy, Dc* src, i32 xs, i32 ys, i32 cxs, i32 cys, u32 rop,
-          const PixelOp* op = nullptr);
+          const PixelOp* op = nullptr, RowOp row_op = nullptr, u64 row_ctx = 0);
 // Puts `from` of a program's finished frame at `to`, stretched as needed. rgba: red comes first.
 void put_frame(Dc& dst, const Rect& to, Bitmap& frame, const Rect& from, bool rgba);
 // The pixels of a DIB: BITMAPINFO (or BITMAPCOREINFO) and bits, all of them or some rows.
