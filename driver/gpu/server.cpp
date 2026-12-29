@@ -229,7 +229,7 @@ void init_device() {
                 use.push_back(name);
                 return true;
             }
-        log("[gpu] no %s", name);
+        if (g_probe || g_verbose) log("[gpu] no %s", name);  // not into the output of every program
         return false;
     };
     if (want("VK_KHR_external_memory_fd")) g_dma_buf = want("VK_EXT_external_memory_dma_buf");
@@ -277,7 +277,7 @@ void init_device() {
         VkPhysicalDeviceProperties2 pp{VK_STRUCTURE_TYPE_PHYSICAL_DEVICE_PROPERTIES_2, &xp};
         vkGetPhysicalDeviceProperties2(g_physical, &pp);
         g_stream_queries = xp.transformFeedbackQueries;
-        draws_streamed = xp.transformFeedbackDraw;
+        draws_streamed = xp.transformFeedbackDraw && !lacks("streamed");
     }
     g_compression_control = compression.imageCompressionControl;
     if (g_uncompressed && (g_probe || g_verbose)) log("[gpu] images are not compressed%s", g_compression_control ? ", as the driver is told" : "");
@@ -2302,7 +2302,10 @@ void split_queries() {
         if (s) vkCmdEndQuery(g_cmd, s->in, s->at), s = nullptr;
 }
 
+u32 g_flushed = 0;  // the serial of the last submission
+
 void flush(u32 serial) {
+    g_flushed = serial;
     flush_clears();
     end_rendering();
     split_queries();
@@ -2325,6 +2328,14 @@ void flush(u32 serial) {
     start_submission();
     touch_all();
     g_restart = true;
+}
+
+// For what the processor must see before it can go on. The program is told of nothing new.
+void flush_and_wait() {
+    Submission* s = g_now;
+    flush(g_flushed);
+    std::unique_lock lk(g_mu);
+    g_cv.wait(lk, [&] { return std::find(g_running.begin(), g_running.end(), s) == g_running.end(); });
 }
 
 // ---- transfers ----
@@ -2993,10 +3004,14 @@ void run(const Command* c) {
     case Op::DrawAuto: {
         auto& k = as<CopyCountCmd>(c);  // the counter, the vertices' stride, and where they start
         end_rendering();
-        if (!p_draw_xfb) {
-            static bool said = false;
-            if (!said) log("[gpu] this driver cannot draw what was streamed out");
-            said = true;
+        if (!p_draw_xfb) {  // Mali: the processor reads how much was written, once it is
+            if (!k.counter.arena) break;
+            flush_and_wait();
+            sync_range(k.counter, 4, false);
+            u32 end;
+            memcpy(&end, g_arenas[k.counter.arena].map + k.counter.offset, 4);
+            const u32 count = end > k.to ? (end - k.to) / std::max(1u, k.offset) : 0;
+            if (count) draw([&] { vkCmdDraw(g_cmd, count, 1, 0, 0); }, 0, 1);
             break;
         }
         track(k.counter, 4);

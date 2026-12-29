@@ -120,8 +120,11 @@ static NTSTATUS process_list(u64 buf, u32 len, u32* ret, ProcessList kind) {
         return st::SUCCESS;
     }
     const u32 per_thread = kind == ProcessList::Extended ? 0x88 : 0x50;
+    // What follows the threads in the full list (SYSTEM_PROCESS_INFORMATION_EXTENSION). Task Manager gives up on the whole list
+    // when a process is of a kind that it does not know, so the name cannot be in its place.
+    const u32 extension = kind == ProcessList::Full ? 0x170 : 0;
     auto size_of = [&](const Entry& e) {
-        return static_cast<u32>((0x100 + e.host.threads.size() * per_thread + (e.name.size() + 1) * 2 + 7) & ~7ull);
+        return static_cast<u32>((0x100 + e.host.threads.size() * per_thread + extension + (e.name.size() + 1) * 2 + 7) & ~7ull);
     };
     u32 need = 0;
     for (const Entry& e : all) need += size_of(e);
@@ -142,7 +145,7 @@ static NTSTATUS process_list(u64 buf, u32 len, u32* ret, ProcessList kind) {
         *gp<u64>(p + 0x28) = h.user;
         *gp<u64>(p + 0x30) = h.kernel;
         if (!e.name.empty()) {
-            u64 text = p + 0x100 + h.threads.size() * per_thread;
+            u64 text = p + 0x100 + h.threads.size() * per_thread + extension;
             std::memcpy(gp<void>(text), e.name.c_str(), (e.name.size() + 1) * 2);
             auto* us = gp<UnicodeString>(p + 0x38);
             us->Length = static_cast<u16>(e.name.size() * 2);
@@ -173,6 +176,14 @@ static NTSTATUS process_list(u64 buf, u32 len, u32* ret, ProcessList kind) {
             *gp<u32>(t + 0x44) = th.running ? 2 : 5;  // running, waiting
             *gp<u32>(t + 0x48) = th.running ? 0 : 6;  // for a user request
             t += per_thread;
+        }
+        if (extension) {
+            *gp<u64>(t) = h.read_bytes;  // of disks
+            *gp<u64>(t + 8) = h.write_bytes;
+            *gp<u64>(t + 0x10) = h.read_ops;
+            *gp<u64>(t + 0x18) = h.write_ops;
+            *gp<u32>(t + 0x30) = e.pid == 4 ? 1 << 1 : 0;  // from bit 1 what kind of process it is: 1 for System
+            *gp<u64>(t + 0x168) = h.created + e.pid;       // a number no other process had
         }
         p += size;
     }
@@ -419,6 +430,10 @@ static NTSTATUS system_info(u32 cls, u64 buf, u32 len, u32* ret) {
             return put_fixed<u32>(buf, len, ret, 64);
         case 0x23:   // SystemKernelDebuggerInformation {Enabled, NotPresent}
             return put_fixed<u16>(buf, len, ret, 0x0100);
+        case 0x95: {  // SystemKernelDebuggerInformationEx {DebuggerAllowed, DebuggerEnabled, DebuggerPresent}
+            const u8 kdbg[3] = {0, 0, 0};
+            return put_fixed(buf, len, ret, kdbg);
+        }
         case 0x5A: {  // SystemBootEnvironmentInformation {BootIdentifier, FirmwareType, BootFlags}
             struct {
                 u8 id[16];

@@ -97,7 +97,6 @@ std::shared_ptr<Thread> remote_thread(const std::shared_ptr<Process>& p, u64 tid
     auto t = std::make_shared<Thread>();
     t->tid = tid;
     t->remote = p;
-    t->remote_started = true;
     return t;
 }
 
@@ -474,12 +473,17 @@ NTSYS(NtCreateUserProcess) {
     return st::SUCCESS;
 }
 
-void resume_remote(Thread& th) {
+bool resume_remote(Process& p) {
     std::lock_guard lk(wait_mutex());
-    if (th.remote_started || !th.remote || th.remote->ctl < 0) return;
-    th.remote_started = true;
+    if (p.remote_started || p.ctl < 0) return false;
+    p.remote_started = true;
     char go = 1;
-    ::send(th.remote->ctl, &go, 1, MSG_NOSIGNAL);
+    ::send(p.ctl, &go, 1, MSG_NOSIGNAL);
+    return true;
+}
+
+void resume_remote(Thread& th) {
+    if (th.remote) resume_remote(*th.remote);
 }
 
 }  // namespace pn

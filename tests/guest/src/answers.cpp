@@ -195,6 +195,16 @@ static void numbers() {
     each(list[0], [&](ULONGLONG id, ULONGLONG began) {
         each(list[1], [&](ULONGLONG id2, ULONGLONG began2) { if (id == id2) ++all, same += began == began2; }); });
     printf("processes keep the time they began: %s\n", all && same == all ? "yes" : "no");
+    // Behind the threads: what kind of process it is, and its name after that.
+    int kinds = 0, behind = 0, processes = 0;
+    for (char* e = list[1];; e += *(ULONG*)e) {
+        char* more = e + 0x100 + *(ULONG*)(e + 4) * 0x50;
+        const ULONG kind = *(ULONG*)(more + 0x30) >> 1 & 15;
+        const char* name = (const char*)((UNICODE_STRING*)(e + 0x38))->Buffer;
+        ++processes, kinds += kind == (*(ULONGLONG*)(e + 0x50) == 4 ? 1u : 0u), behind += !name || name >= more + 0x170;
+        if (!*(ULONG*)e) break;
+    }
+    printf("processes say what kind they are: %s\n", processes && kinds == processes && behind == processes ? "yes" : "no");
 }
 
 // A trace session is there from its start to its end, by name and by number.

@@ -10,6 +10,7 @@ struct Window;
 // DC_ATTR fields gdi32 reads and writes in place.
 namespace dca {
 constexpr u64 mxWorldToDevice = 0x20;  // {f32 11, 12, 21, 22, dx, dy; i32 dx, dy; u32 accel}, in sixteenths
+constexpr u64 mxDeviceToWorld = 0x44;  // the same the other way
 constexpr u64 iMapMode = 0x68;
 constexpr u64 dwLayout = 0x6c;  // LAYOUT_*, for GetLayout
 constexpr u64 dpiScale = 0x88;  // how much larger the device is than the program knows
@@ -34,7 +35,7 @@ constexpr u64 ptlWindowOrg = 0x134;
 constexpr u64 szlWindowExt = 0x13c;
 constexpr u64 ptlViewportOrg = 0x144;
 constexpr u64 szlViewportExt = 0x14c;
-constexpr u64 flXform = 0x154;  // 0xe000: the matrix above is out of date
+constexpr u64 flXform = 0x154;  // 0xe000: the matrices above are out of date; 0x10: there is none from the device
 constexpr u64 ptlBrushOrg = 0x158;
 constexpr u64 Size = 0x400;
 }  // namespace dca
