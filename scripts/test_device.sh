@@ -81,6 +81,7 @@ if command -v zig >/dev/null; then
     guest guards
     guest layered -lgdi32 -luser32
     guest messages -luser32
+    guest automation -lole32 -loleaut32 -luser32
     guest msgwait -luser32
     guest threads -lgdi32 -luser32
     guest known -luser32 tests/guest/src/known.rc
@@ -92,6 +93,7 @@ if command -v zig >/dev/null; then
     guest clip -luser32
     guest icons -luser32 -lgdi32
     guest maximize -luser32
+    guest mdi -luser32
     guest mirrored -luser32 -lgdi32
     guest points -luser32 -lgdi32
     guest links -luser32
@@ -146,6 +148,9 @@ if command -v zig >/dev/null; then
     guest stackroom -lntdll
     guest addresses
     guest connections -lws2_32 -lmswsock -liphlpapi -lsetupapi -lcfgmgr32
+    guest networks -lws2_32 -liphlpapi
+    guest devices -lsetupapi -lcfgmgr32 -ladvapi32 -luser32
+    guest devquery -lcfgmgr32 -ladvapi32
     guest opening -lshlwapi -luser32 -ladvapi32
     guest resources
     guest labels -ladvapi32
@@ -158,6 +163,8 @@ if command -v zig >/dev/null; then
     guest limited -ladvapi32
     guest poweroff -lntdll  # ends the tests that start the desktop
     guest owners -ladvapi32
+    guest family -luser32
+    guest layers -luser32 -lgdi32
     guest folders -lshell32 -lole32 -luuid
     guest contexts -luser32
     guest packet -luser32
@@ -198,7 +205,8 @@ for n in "${names[@]}"; do
         [ -n "${OLD_CPU:-}" ] && env+=" POCKETNT_OLD_CPU=1"
         [ -n "${UNTRAPPED:-}" ] && env+=" POCKETNT_UNTRAPPED=1"
         [ "$n" = dpi ] && env+=" POCKETNT_DPI=192 POCKETNT_SCREEN_SIZE=2560x1600"
-
+        [[ $n == powersettings || $n == typing ]] && env+=" POCKETNT_INPUT=rootfs/t/input.txt"
+        [ "$n" = networks ] && env+=" POCKETNT_INPUT=$PNT_DIR/rootfs/t/net.in" && adb shell ": > $PNT_DIR/rootfs/t/net.in" </dev/null
         [ "$n" = gamepad ] && env+=" POCKETNT_INPUT=$PNT_DIR/rootfs/t/pad.in" && adb shell ": > $PNT_DIR/rootfs/t/pad.in" </dev/null
         # In a time zone of its own, so that the time test does not depend on the phone's.
         # What the kernel logs of DLLs that something looked for in vain comes and goes, with the number of its process.

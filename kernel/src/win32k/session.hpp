@@ -151,6 +151,8 @@ u64 session_id();   // random, the same in all its processes
 bool want_services();
 void want_event_log();  // after want_services
 void want_workstation();
+void want_translations();
+bool has_translations();
 bool want_scheduler();  // whether it runs by now
 void user_manager_starts();
 bool user_manager_ready();  // it does not start just now
