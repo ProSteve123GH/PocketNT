@@ -89,3 +89,18 @@ with `tools.opencode.session.prompt({ sessionID: "ses_d3e53099effe4jSAkb7Yk349K2
 The report covers: task summary, changed files / commit or branch ref, verification commands and
 actual outcomes, known gaps or unverified behaviour, and open questions. Report blockers to
 GENERAL immediately with a concrete question.
+
+## Build and hardware testing
+
+This container is the OpenCode coordination server, not a build machine (uProot, limited RAM and
+storage, old CPU). Do not treat missing local NDK, Zig, JDK, or attached devices as a project limit.
+
+- **Build in CI:** GitHub Actions (`dev.yml`, `release.yml`, `*-test.yml`) has Android NDK 29,
+  Zig 0.17, and JDK 21. Trigger a build there, not locally. If a CI build fails, gather the error
+  with `gh run view <run-id> -R ProSteve123GH/PocketNT --log-failed`, fix the cause, push, and
+  rebuild until green.
+- **Test on real hardware:** the user has a Samsung Galaxy Tab A11+ tablet (1920x1200) and an
+  Android/Google TV 14 Xenon G2K (1280x720) and is willing to test. Give the user a CI APK
+  download link and concrete test steps, then use their results. Do not call a task done solely
+  because it could not be tested here; hand off the device check instead.
+- Never use an Android emulator.

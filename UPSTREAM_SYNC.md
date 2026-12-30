@@ -268,6 +268,19 @@ with `python3 scripts/handoff.py claim <session-id> <file> ...`. Release claims 
 commit it. Note that `status` is a full snapshot (git state plus unclaimed/conflicting edits and
 open issues), and `flag`/`resolve` track bugs/decisions between Orchestrator sessions. Register your role and session ID with `python3 scripts/handoff.py register <role> <session-id>` so the session registry (Role | Session ID | Last seen) stays current. `handoff.py` now uses `flock` (`handoff.lock`) to guard concurrent writes, so updates are safe. On task completion or blocker, send the final report to `PocketNT-Fork-GENERAL` in both `handoff.md` (`say`) and directly via `tools.opencode.session.prompt` to `ses_d3e53099effe4jSAkb7Yk349K2`, including changed files, verification outcomes, known gaps, and open questions.
 
+## Build and hardware testing
+
+Builds run in GitHub Actions (`dev.yml`, `release.yml`, `*-test.yml`) with Android NDK 29, Zig 0.17,
+and JDK 21 on `ubuntu-24.04` / `ubuntu-24.04-arm`. There is no local toolchain in this container,
+so never try to build here. On a CI failure, gather the failing step with
+`gh run view <run-id> -R ProSteve123GH/PocketNT --log-failed`, fix the cause, push, and rebuild
+until green.
+
+Real-device verification is done by the user on a Samsung Galaxy Tab A11+ (1920x1200) and an
+Android/Google TV 14 Xenon G2K (1280x720). When a change needs on-device testing, provide a CI APK
+download link plus concrete step-by-step test instructions, then incorporate the user's results.
+Do not stop at "unverified here" — hand off the device check instead. Never use an Android emulator.
+
 ## Troubleshooting
 
 - **DNS/hosts**: Run `~/fix-github-hosts.sh` if `gh` or `git` fail with network errors.
