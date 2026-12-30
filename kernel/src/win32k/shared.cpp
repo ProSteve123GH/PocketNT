@@ -1,4 +1,5 @@
 // Data that win32k shares with user32: SHAREDINFO and what it points at.
+#include <cstdlib>
 #include <cstring>
 
 #include "../boot.hpp"
@@ -152,30 +153,43 @@ u64 the_monitor() {
     UserGuard g;
     Shared& s = shared();
     if (s.monitor_count) return s.monitors[0];
+    const char* env = std::getenv("POCKETNT_MONITORS");
+    bool two = env && std::strcmp(env, "2") == 0;
     u64 m0 = shm_alloc(0x200);
     s.monitors[0] = handle_alloc(TYPE_MONITOR, m0, 0);
-    u64 m1 = shm_alloc(0x200);
-    s.monitors[1] = handle_alloc(TYPE_MONITOR, m1, 0);
-    s.monitor_count = 2;
-    // link m0 -> m1
-    *gp<u64>(m0 + 0x10) = m1;
-    *gp<u64>(m1 + 0x10) = 0;
+    *gp<u64>(m0 + 0x10) = 0;
     *gp<u32>(m0 + 0x18) = 1;  // primary
-    *gp<u32>(m1 + 0x18) = 0;  // secondary
-    for (u64 m : {m0, m1}) {
-        for (u64 at : {m + 0x1c, m + 0x2c}) {
+    for (u64 at : {m0 + 0x1c, m0 + 0x2c}) {
+        gp<i32>(at)[0] = gp<i32>(at)[1] = 0;
+        gp<i32>(at)[2] = screen_w();
+        gp<i32>(at)[3] = screen_h();
+    }
+    *gp<u16>(m0 + 0x3c) = *gp<u16>(m0 + 0x3e) = static_cast<u16>(system_dpi());
+    if (two) {
+        u64 m1 = shm_alloc(0x200);
+        s.monitors[1] = handle_alloc(TYPE_MONITOR, m1, 0);
+        s.monitor_count = 2;
+        // link m0 -> m1
+        *gp<u64>(m0 + 0x10) = m1;
+        *gp<u64>(m1 + 0x10) = 0;
+        *gp<u32>(m1 + 0x18) = 0;  // secondary
+        for (u64 at : {m1 + 0x1c, m1 + 0x2c}) {
             gp<i32>(at)[0] = gp<i32>(at)[1] = 0;
             gp<i32>(at)[2] = screen_w();
             gp<i32>(at)[3] = screen_h();
         }
-        *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = static_cast<u16>(system_dpi());
+        *gp<u16>(m1 + 0x3c) = *gp<u16>(m1 + 0x3e) = static_cast<u16>(system_dpi());
+        *gp<u32>(s.disp_info) = 2;
+    } else {
+        s.monitor_count = 1;
+        s.monitors[1] = 0;
+        *gp<u32>(s.disp_info) = 1;
     }
     for (u64 at : {s.disp_info + 0x18}) {
         gp<i32>(at)[0] = gp<i32>(at)[1] = 0;
         gp<i32>(at)[2] = screen_w();
         gp<i32>(at)[3] = screen_h();
     }
-    *gp<u32>(s.disp_info) = 2;
     *gp<u64>(s.disp_info + 8) = m0;   // primary
     *gp<u64>(s.disp_info + 0x10) = m0; // first
     return s.monitors[0];

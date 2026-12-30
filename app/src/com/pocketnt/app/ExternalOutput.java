@@ -77,6 +77,7 @@ final class ExternalOutput {
     private int pendingDisplayId = Display.INVALID_DISPLAY;
     private int rawWidth, rawHeight;      // physical pixels of the external display
     private int targetWidth, targetHeight; // desktop pixels sent to kernel
+    private int extendOriginX;            // x offset in the combined frame where the external view begins
 
     // Shared cursor & composing state drawn on the external display
     private float cursorX = -1, cursorY = -1;
@@ -163,7 +164,7 @@ final class ExternalOutput {
     }
 
     static boolean isExtendSupported() {
-        return false;
+        return true;
     }
 
     static Display[] externalDisplays(Context ctx) {
@@ -220,7 +221,6 @@ final class ExternalOutput {
     /** If auto-output is enabled and an external display is connected, project onto the first one. */
     void checkAutoConnect() {
         if (mode(app) == MODE_OFF) return;
-        if (mode(app) == MODE_EXTEND) return;
         if (!isAutoEnabled(app) || isActive() || !session.running()) return;
         Display[] displays = externalDisplays(app);
         if (displays.length > 0) project(displays[0]);
@@ -234,10 +234,6 @@ final class ExternalOutput {
         }
         if (mode(app) == MODE_OFF) {
             Toast.makeText(activity, R.string.display_external_mode_off_hint, Toast.LENGTH_SHORT).show();
-            return;
-        }
-        if (mode(app) == MODE_EXTEND) {
-            Toast.makeText(activity, R.string.display_external_mode_extend_unsupported, Toast.LENGTH_SHORT).show();
             return;
         }
         Display[] displays = externalDisplays(activity);
@@ -338,7 +334,7 @@ final class ExternalOutput {
         view = null;
         activeDisplayId = Display.INVALID_DISPLAY;
         activeDisplayName = "";
-        rawWidth = rawHeight = targetWidth = targetHeight = 0;
+        rawWidth = rawHeight = targetWidth = targetHeight = extendOriginX = 0;
         if (p != null) {
             try {
                 p.releaseKeys();
@@ -378,11 +374,22 @@ final class ExternalOutput {
     /** Computes desktop resolution for the external display and sends it to the kernel. */
     void syncSize() {
         if (!isActive()) return;
-        if (mode(app) != MODE_MIRROR) return;
+        int m = mode(app);
+        if (m == MODE_EXTEND) {
+            int w = rawWidth();
+            int h = rawHeight();
+            if (w <= 0 || h <= 0) return;
+            boolean changed = w != targetWidth || h != targetHeight;
+            targetWidth = w;
+            targetHeight = h;
+            if (changed) notifyListener();
+            return;
+        }
+        if (m != MODE_MIRROR) return;
         int w = view != null && view.getWidth() > 0 ? view.getWidth() : rawWidth;
         int h = view != null && view.getHeight() > 0 ? view.getHeight() : rawHeight;
         if (w <= 0 || h <= 0) return;
-
+ 
         boolean changed = w != targetWidth || h != targetHeight;
         targetWidth = w;
         targetHeight = h;
@@ -403,7 +410,21 @@ final class ExternalOutput {
 
     void onFrame(Bitmap frame) {
         ExternalDisplayView v = view;
-        if (v != null) v.show(frame);
+        if (v == null || frame == null) return;
+        if (mode(app) == MODE_EXTEND) {
+            int tvW = rawWidth > 0 ? rawWidth : (frame.getWidth() / 2);
+            int tvH = rawHeight > 0 ? rawHeight : frame.getHeight();
+            int originX = Math.max(0, frame.getWidth() - tvW);
+            extendOriginX = originX;
+            v.setExtendOrigin(originX);
+            int w = Math.min(tvW, frame.getWidth() - originX);
+            int h = Math.min(tvH, frame.getHeight());
+            if (w <= 0 || h <= 0) { v.setExtendOrigin(0); v.show(frame); return; }
+            v.show(Bitmap.createBitmap(frame, originX, 0, w, h));
+        } else {
+            v.setExtendOrigin(0);
+            v.show(frame);
+        }
     }
 
     void onCaret(Rect c) {
@@ -551,6 +572,7 @@ final class ExternalOutput {
         private boolean fillScreen;
         private boolean cover;
         private int pointerSize = 100;
+        private int extendOriginX;
         private float wheelUp, wheelRight;
         private float movedX, movedY;
 
@@ -588,6 +610,10 @@ final class ExternalOutput {
             if (cover == c) return;
             cover = c;
             invalidate();
+        }
+
+        void setExtendOrigin(int x) {
+            extendOriginX = x;
         }
 
         void show(Bitmap b) {
@@ -716,7 +742,7 @@ final class ExternalOutput {
             cursorButtons = buttons;
             lastLocalMove = SystemClock.uptimeMillis();
             clampCursor();
-            link.pointer(Math.round(cursorX), Math.round(cursorY), buttons);
+            link.pointer(Math.round(cursorX) + extendOriginX, Math.round(cursorY), buttons);
             invalidate();
             return true;
         }
@@ -757,7 +783,7 @@ final class ExternalOutput {
             movedX -= byX;
             movedY -= byY;
             lastLocalMove = SystemClock.uptimeMillis();
-            link.pointer(Math.round(cursorX), Math.round(cursorY), cursorButtons, byX, byY);
+            link.pointer(Math.round(cursorX) + extendOriginX, Math.round(cursorY), cursorButtons, byX, byY);
             invalidate();
             return true;
         }

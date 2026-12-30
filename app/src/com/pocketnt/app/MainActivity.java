@@ -80,6 +80,18 @@ public final class MainActivity extends PanelActivity {
     /** The desktop can be seen once something is on it; a black one counts after a while. */
     @Override
     public void onFrame(Bitmap frame) {
+        if (session.external().isActive() && ExternalOutput.mode(this) == ExternalOutput.MODE_EXTEND) {
+            int phoneW = panel != null && panel.getWidth() > 0 ? panel.getWidth() : (frame != null ? frame.getWidth() / 2 : 0);
+            int phoneH = panel != null && panel.getHeight() > 0 ? panel.getHeight() : (frame != null ? frame.getHeight() : 0);
+            if (frame != null) {
+                int w = Math.min(phoneW, frame.getWidth());
+                int h = Math.min(phoneH, frame.getHeight());
+                if (w > 0 && h > 0) {
+                    super.onFrame(Bitmap.createBitmap(frame, 0, 0, w, h));
+                    return;
+                }
+            }
+        }
         super.onFrame(frame);
         if (seen || session.hasShell()) return;
         long now = SystemClock.uptimeMillis();
@@ -234,9 +246,10 @@ public final class MainActivity extends PanelActivity {
     void onExternalOutputChanged(boolean active, String displayName, int w, int h) {
         main.post(() -> {
             if (isDestroyed() || panel == null) return;
-            // In real mirror mode the phone keeps showing the desktop interactively instead of
+            // In mirror and extend modes the phone keeps showing the desktop interactively instead of
             // turning into a touchpad for the external display.
-            if (!(active && ExternalOutput.mode(this) == ExternalOutput.MODE_MIRROR)) {
+            int m = ExternalOutput.mode(this);
+            if (!(active && (m == ExternalOutput.MODE_MIRROR || m == ExternalOutput.MODE_EXTEND))) {
                 updateExternalUi(active, displayName, w, h);
             }
             matchExternalTile();
@@ -245,6 +258,9 @@ public final class MainActivity extends PanelActivity {
                     panel.show(session.link().frame());
                 }
                 onSize();
+            } else if (ExternalOutput.mode(this) == ExternalOutput.MODE_EXTEND) {
+                if (panel != null) panel.post(this::onSize);
+                else onSize();
             }
         });
     }
@@ -448,9 +464,24 @@ public final class MainActivity extends PanelActivity {
         if (panel == null || !session.isDesktop(this)) return;  // the other one is seen, though this one stops
         if (session.running() && panel.getWidth() > 0 && panel.getHeight() > 0)
             session.displayDpi(configuredDpi());
-        if (session.external().isActive() && ExternalOutput.mode(this) != ExternalOutput.MODE_MIRROR) {
-            session.external().syncSize();
-            return;
+        if (session.external().isActive()) {
+            int extMode = ExternalOutput.mode(this);
+            if (extMode == ExternalOutput.MODE_MIRROR) {
+                // fall through: phone keeps showing the desktop
+            } else if (extMode == ExternalOutput.MODE_EXTEND) {
+                int[] phone = desktopSize();
+                int tvW = session.external().rawWidth();
+                if (tvW <= 0) tvW = phone[0];
+                int tvH = session.external().rawHeight();
+                if (tvH <= 0) tvH = phone[1];
+                int combinedW = phone[0] + tvW;
+                int combinedH = Math.max(phone[1], tvH);
+                session.showDesktop(combinedW, combinedH, edge());
+                return;
+            } else {
+                session.external().syncSize();
+                return;
+            }
         }
         int[] size = isShown() ? desktopSize() : new int[] {0, 0};
         session.showDesktop(size[0], size[1], edge());
@@ -979,9 +1010,6 @@ public final class MainActivity extends PanelActivity {
             RadioButton b = new RadioButton(dlgCtx);
             b.setId(i + 1);
             b.setText(externalModeNames[i]);
-            if (i == 2) {
-                b.setEnabled(false);
-            }
             externalModeGroup.addView(b);
         }
         externalModeGroup.check(ExternalOutput.mode(this) + 1);

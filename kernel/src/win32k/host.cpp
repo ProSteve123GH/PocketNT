@@ -16,7 +16,7 @@
 //                     s <verb> <path or address>             Android is to open or share a file
 //                     x <restart>                            the session has ended
 //   from it:          input lines (input.cpp), and
-//                     z <width> <height> [dpi]             desktop pixels and optional live scale
+//                     z <id> <x> <y> <width> <height> [dpi]  desktop (monitor) viewport; legacy: z <width> <height> [dpi]
 //                     r<TAB>program<TAB>argument...          starts a program
 //
 // Without one, input comes from the file or FIFO POCKETNT_INPUT, and the frame is also
@@ -103,7 +103,7 @@ std::string numbers(char what, std::initializer_list<i32> v) {
 //
 // The display connects once for the desktop, and once more for each window it shows alone. It says
 // what it is first:
-//   z <width> <height>          the desktop; 0 0 when nobody sees it at the moment
+//   z <id> <x> <y> <width> <height>  the desktop (monitor viewport); legacy: z <width> <height>; 0 0 when nobody sees it
 //   v <hwnd> <width> <height>   a view of this window; 0 0 when nobody sees it, and it keeps its size
 // and again when it has another size. Then it may send what input.cpp describes, and
 //   r<TAB>program<TAB>argument...   starts a program
@@ -131,6 +131,7 @@ struct Client {
     bool known = false, gone = false, fresh = false;
     u64 view = 0;
     i32 w = 0, h = 0;  // what it asks for
+    i32 mon_id = 0, mon_x = 0, mon_y = 0;  // viewport origin on combined desktop
     std::atomic<u32> new_dpi{0};
     std::atomic<bool> hidden{false};
     std::string pending;     // an icon asked for
@@ -731,8 +732,8 @@ void arrange(std::vector<std::shared_ptr<Client>>& all) {
         } else {
             continue;
         }
-        sw = std::max(sw, c->w);
-        sh = std::max(sh, c->h);
+        sw = std::max(sw, c->mon_x + c->w);
+        sh = std::max(sh, c->mon_y + c->h);
     }
     if (sw > 0 && sh > 0) own_screen(std::min(sw, kScreenMost), std::min(sh, kScreenMost), dpi);
     const bool other = g_w != screen_w() || g_h != screen_h();
@@ -1100,8 +1101,23 @@ pid_t run_program(const std::string& line, bool service) {
     _exit(127);
 }
 
-void take_line(const std::string& line, Client* from = nullptr) {
+void take_line(std::string line, Client* from = nullptr) {
     if (line.empty()) return;
+    // Offset mouse input from a desktop client by its monitor viewport origin.
+    if (line[0] == 'm' && from && from->view == 0 && (from->mon_x != 0 || from->mon_y != 0)) {
+        int x = 0, y = 0, by[2] = {0, 0};
+        unsigned b = 0;
+        const char* a = line.c_str() + 2;
+        int n = std::sscanf(a, "%d %d %u %d %d", &x, &y, &b, &by[0], &by[1]);
+        if (n >= 3) {
+            x += from->mon_x;
+            y += from->mon_y;
+            char buf[256];
+            if (n == 5) std::snprintf(buf, sizeof buf, "m %d %d %u %d %d", x, y, b, by[0], by[1]);
+            else std::snprintf(buf, sizeof buf, "m %d %d %u", x, y, b);
+            line = buf;
+        }
+    }
     if (line[0] == 'r') {
         int edge = 0;
         if (std::sscanf(line.c_str(), "r\tpntshell.exe\tedge\t%d", &edge) == 1) g_edge = edge;
@@ -1112,8 +1128,17 @@ void take_line(const std::string& line, Client* from = nullptr) {
         unsigned long long hwnd = 0;
         i32 w = 0, h = 0;
         unsigned dpi = 0;
+        i32 mon_id = 0, mon_x = 0, mon_y = 0;
         if (line[0] == 'z') {
-            if (std::sscanf(line.c_str(), "z %d %d %u", &w, &h, &dpi) < 2) return;
+            // New format: "z id x y w h dpi"; legacy: "z w h dpi".
+            int mid = 0, mx = 0, my = 0, nw = 0, nh = 0, ndpi = 0;
+            int n = std::sscanf(line.c_str(), "z %d %d %d %d %d %u", &mid, &mx, &my, &nw, &nh, &ndpi);
+            if (n >= 5) {
+                mon_id = mid; mon_x = mx; mon_y = my; w = nw; h = nh; dpi = (unsigned)ndpi;
+            } else {
+                if (std::sscanf(line.c_str(), "z %d %d %u", &w, &h, &dpi) < 2) return;
+                mon_id = 0; mon_x = 0; mon_y = 0;
+            }
             if (dpi < 96 || dpi > 480) dpi = 0;
         } else if (!from || std::sscanf(line.c_str(), "v %llu %d %d", &hwnd, &w, &h) != 3) return;
         if (!from) {  // for tests
@@ -1125,6 +1150,11 @@ void take_line(const std::string& line, Client* from = nullptr) {
         {
             std::lock_guard lk(g_clients_mu);
             from->hidden = w <= 0 || h <= 0;
+            if (line[0] == 'z') {
+                from->mon_id = mon_id;
+                from->mon_x = mon_x;
+                from->mon_y = mon_y;
+            }
             if (!from->hidden) {
                 from->w = std::clamp(w, 200, kScreenMost);
                 from->h = std::clamp(h, 200, kScreenMost);
