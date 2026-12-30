@@ -29,6 +29,9 @@ compute: same
 append: same
 indirect: same
 stream output: same
+primitives: same
+layered: same
+streamed: same
 queries: same
 dynamic: same
 copies: same
@@ -46,6 +49,6 @@ cleared: same
 logic: same
 no target: same
 alpha only: same
-48 of 48 scenes are the same
+51 of 51 scenes are the same
 exit code 0
 [exit 0]

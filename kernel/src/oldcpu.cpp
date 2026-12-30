@@ -1,3 +1,4 @@
+#ifdef __aarch64__
 #include "oldcpu.hpp"
 
 #include "vm.hpp"
@@ -522,3 +523,4 @@ void leave_piece(ucontext_t* uc) {
 }
 
 }  // namespace pn
+#endif

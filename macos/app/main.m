@@ -228,7 +228,7 @@ static void failed(const char* text) {
 - (void)toFront { [self giveClipboard], [_session send:@"f"]; }
 - (void)windowDidResignKey:(NSNotification*)n { [_desk letGo]; }
 - (void)windowDidChangeOcclusionState:(NSNotification*)n { if (!g_test) _desk.seen = _window.occlusionState & NSWindowOcclusionStateVisible; }
-- (void)woken:(NSNotification*)n { [_session tellTime]; }
+- (void)woken:(NSNotification*)n { [_session tellTime:0]; }
 - (BOOL)windowShouldClose:(NSWindow*)w { return [NSApp terminate:nil], NO; }
 
 // Windows shuts down as from Start: programs may ask what to do with work that is not saved, and stop it.
@@ -314,6 +314,8 @@ static void failed(const char* text) {
     else if ([verb isEqual:@"paste"]) printf("clipboard %s\n", [[clipboard() stringForType:NSPasteboardTypeString] stringByReplacingOccurrencesOfString:@"\n" withString:@"|"].UTF8String);
     else if ([verb isEqual:@"setup"]) test_setup(f);
     else if ([verb isEqual:@"quit"]) [NSApp terminate:nil];
+    else if ([verb isEqual:@"woken"]) [self woken:nil];
+    else if ([verb isEqual:@"late"]) [_session tellTime:-f[0].longLongValue];  // the clock of the machine is so many seconds late
     else if ([verb isEqual:@"type"]) [_desk insertText:rest replacementRange:NSMakeRange(NSNotFound, 0)];
     else if ([verb isEqual:@"mark"]) [_desk setMarkedText:rest selectedRange:NSMakeRange(0, 0) replacementRange:NSMakeRange(NSNotFound, 0)];
     else if ([verb isEqual:@"key"] && f.count == 3) {  // code, modifiers, character

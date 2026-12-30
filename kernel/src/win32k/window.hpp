@@ -595,6 +595,7 @@ struct Display {
     std::atomic<u32> user_manager{0};  // 1 when that service starts, 2 while it is told who is logged on, then 0
     std::atomic<u32> services{0};  // Windows' services: 1 when a program wants them, 2 lsass runs, 3 all started
     std::atomic<u32> accounts{0};  // nt/accounts.cpp: kAccounts...
+    std::atomic<u32> logged_on{0};  // 1 when the service that knows the sessions has been told of the user
     std::atomic<u32> theme{0};     // the visual style: 1 wanted, 2 being loaded, 3 done
     std::atomic<u32> ending{0};    // the session: 1 shut down, 2 restart
     std::atomic<u32> networks{0};  // counts up when the phone has another network; a futex (nt/nsi.cpp)

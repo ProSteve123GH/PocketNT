@@ -66,10 +66,13 @@ static bool full_pread(int fd, void* dst, size_t len, off_t off) {
 }
 
 // ---- x64 programs ---------------------------------------------------------------------------
+#ifndef __x86_64__
 bool g_ec = false;
-thread_local bool t_arm64_view = false;
+#endif
+constinit thread_local bool t_arm64_view = false;
 u64 g_translator = 0, g_translator_end = 0;
 bool x64_allowed() {
+    if (kX64) return false;  // no translator is needed
     static const bool yes = [] {
         const char* v = std::getenv("POCKETNT_X64");  // 0: do without
         ResolvedPath rp;
@@ -87,7 +90,7 @@ bool x86_allowed() {
     }();
     if (off) return false;
     // Only a yes is kept: the app can add these files while programs run, ntdll.dll as the last one.
-    for (const char16_t* f : {u"\\??\\C:\\Windows\\SysWOW64\\ntdll.dll", u"\\??\\C:\\Windows\\System32\\xtajit.dll"}) {
+    for (const char16_t* f : {u"\\??\\C:\\Windows\\SysWOW64\\ntdll.dll", kX64 ? u"\\??\\C:\\Windows\\System32\\wow64cpu.dll" : u"\\??\\C:\\Windows\\System32\\xtajit.dll"}) {
         ResolvedPath rp;
         if (!nt_success(resolve_nt_path(f, rp)) || !rp.exists) return false;
     }
@@ -95,7 +98,7 @@ bool x86_allowed() {
 }
 bool ImageInfo::runs() const {
     if (g_wow && machine == IMAGE_FILE_MACHINE_I386) return true;
-    return il_only || (ec_view() ? machine == IMAGE_FILE_MACHINE_AMD64 : machine == IMAGE_FILE_MACHINE_ARM64);
+    return il_only || machine == (ec_view() ? IMAGE_FILE_MACHINE_AMD64 : kMachine);
 }
 void ec_mark(u64 at, u64 size, bool native) {
     if (!ec_view() || !process().peb) return;
@@ -279,7 +282,7 @@ NTSTATUS read_image_info(int fd, ImageInfo& out) {
     u32 config_rva = 0;
     NTSTATUS s = parse_headers(fd, hdr, n, out, config_rva);
     if (!nt_success(s)) return s;
-    if (out.machine == (ec_view() ? IMAGE_FILE_MACHINE_ARM64 : IMAGE_FILE_MACHINE_AMD64)) {
+    if (!kX64 && out.machine == (ec_view() ? IMAGE_FILE_MACHINE_ARM64 : IMAGE_FILE_MACHINE_AMD64)) {
         read_arm64x(fd, out, config_rva);
         if (!out.changes.empty()) {
             make_changes(hdr, static_cast<u64>(n), out.changes);
@@ -338,6 +341,7 @@ static void write_base(u8* image, const ImageInfo& img, u64 base) {
     }
 }
 
+#ifndef __x86_64__
 // The functions of ARM64 code, start and size, as the image's own tables name them: between them there is data that looks
 // like any instruction. In what x64 programs load, the exception directory is for x64 code, and that of ARM64EC is in the
 // metadata the load configuration leads to.
@@ -397,6 +401,23 @@ static Arm64Code arm64_code(const u8* image, const ImageInfo& img) {
     return out;
 }
 
+#endif
+
+#ifdef __x86_64__
+// Two of Windows' numbers are calls of Linux that no filter keeps from it: uretprobe (335, since 6.11) and uprobe (336, since 6.18). With
+// one more bit, which cpu_service does not look at, they are none of Linux'.
+static void keep_from_linux(u8* image, const ImageInfo& img) {
+    static constexpr u8 kStart[] = {0x4C, 0x8B, 0xD1, 0xB8};  // mov r10, rcx; mov eax, number
+    for (auto& s : img.sections) {
+        if (!runs_code(s) || s.va >= img.size_of_image) continue;
+        u8 *at = image + s.va, *end = at + std::min(s.vsize, img.size_of_image - s.va);
+        for (; (at = std::search(at, end, std::begin(kStart), std::end(kStart))) != end; ++at)
+            if (end - at >= 8)
+                if (const u32 number = rd<u32>(at + 4); number == 335 || number == 336) at[6] = 1;
+    }
+}
+#endif
+
 // The image as it is in memory, into writable zeros, but for the address it is at. `pieces` is what has to follow it
 // (oldcpu.hpp), from its last page on.
 static bool lay_out(const Section& sec, u8* image, std::vector<u32>& pieces) {
@@ -408,6 +429,9 @@ static bool lay_out(const Section& sec, u8* image, std::vector<u32>& pieces) {
         if (raw && sc.raw_off && !full_pread(sec.fd, image + sc.va, raw, sc.raw_off)) return false;
     }
     make_changes(image, img.size_of_image, img.changes);
+#ifdef __x86_64__
+    if (img.wide && upcase(sec.nt_path).ends_with(u"\\NTDLL.DLL")) keep_from_linux(image, img);
+#else
     if (on_linux() && img.wide)
         for (auto& sc : img.sections)
             if (runs_code(sc) && sc.va < img.size_of_image)
@@ -417,6 +441,7 @@ static bool lay_out(const Section& sec, u8* image, std::vector<u32>& pieces) {
         pieces = replace_atomics(image, img.size_of_image, code.functions, code.starts,
                                  static_cast<u32>(align_up(img.size_of_image, kPage)));
     }
+#endif
     return true;
 }
 
@@ -782,9 +807,31 @@ static void replace_calls(const Section& sec, u64 base) {
     PN_INFO("[image] %d system calls of %s replaced", changed, path.c_str());
 }
 
+#ifdef __x86_64__
+// wow64cpu.dll loads GS with a selector before it goes to 32-bit code. On Windows the TEB stays its base; on Linux it would be 0.
+// 32-bit code does not use GS: it is left alone.
+static void keep_gs(const Section& sec, u64 base) {
+    static constexpr u8 kLoads[] = {0x8E, 0xD9, 0x8E, 0xC1, 0x8E, 0xE9};  // mov ds, ecx; mov es, ecx; mov gs, ecx
+    for (auto& s : sec.img.sections) {
+        if (!(s.chars & 0x20000000)) continue;  // IMAGE_SCN_MEM_EXECUTE
+        const u8 *from = gp<u8>(base + s.va), *to = from + std::min(s.vsize, s.raw_size);
+        const u8* at = std::search(from, to, std::begin(kLoads), std::end(kLoads));
+        if (at == to) continue;
+        auto* page = gp<u8>(align_down(reinterpret_cast<u64>(at), kPage));
+        if (mprotect(page, 2 * kPage, PROT_READ | PROT_WRITE) != 0) return;  // cpu_lost_segment does it, then, more slowly
+        const_cast<u8*>(at)[4] = 0x66, const_cast<u8*>(at)[5] = 0x90;
+        mprotect(page, 2 * kPage, PROT_READ | PROT_EXEC);
+        return;
+    }
+}
+#endif
+
 static NTSTATUS map_and_prepare(const std::shared_ptr<Section>& sec, u64& base, u64 zero_bits) {
     const NTSTATUS s = map_image_impl(sec, base, zero_bits);
     if (g_untrapped && nt_success(s)) replace_calls(*sec, base);
+#ifdef __x86_64__
+    if (g_wow && nt_success(s) && upcase(sec->nt_path).ends_with(u"\\WOW64CPU.DLL")) keep_gs(*sec, base);
+#endif
     return s;
 }
 

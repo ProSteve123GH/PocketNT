@@ -884,6 +884,8 @@ i64 now_us() {
     return i64{t.tv_sec} * 1000000 + t.tv_nsec / 1000;
 }
 
+volatile sig_atomic_t g_told_to_end;  // SIGTERM came: the display of the session has ended (linux/desktop)
+
 [[noreturn]] void compose_loop(bool write_file) {
     const char* path = write_file ? std::getenv("POCKETNT_SCREEN") : nullptr;
     auto* h = reinterpret_cast<FrameHeader*>(g_frame);
@@ -1017,6 +1019,10 @@ i64 now_us() {
         if (u32 how = display().ending) {
             say(numbers('x', {how == 2}));
             if (path) write_bmp(path);
+            ke::kill_all();
+            _exit(0);
+        }
+        if (g_told_to_end) {  // from outside: at once, with all programs
             ke::kill_all();
             _exit(0);
         }
@@ -1513,6 +1519,9 @@ void host_main(int liveness, int liveness_write, int w, int h, const std::string
         if (s < 0 || ::bind(s, reinterpret_cast<sockaddr*>(&a), len) != 0 || ::listen(s, 4) != 0)
             fatal("session socket %s: %s", socket.c_str(), strerror(errno));
         std::thread(accept_all, s).detach();
+        static ShmEvent* ev;
+        ev = &display().ev;
+        signal(SIGTERM, [](int) { g_told_to_end = true, ev->notify_all(); });
         compose_loop(false);
     }
     if (const char* in = std::getenv("POCKETNT_INPUT")) std::thread(follow_input_file, std::string(in)).detach();

@@ -82,8 +82,8 @@ std::vector<ListedDevice> find_devices() {
     };
     const HostSystemInfo& sys = host_system();
     const HostCpuInfo& cpu = host_cpu();
-    add({u"COMPUTER", kComputer, u"Computer", u"ARM64-based PC", widen(sys.model), widen(sys.manufacturer)});
-    for (u32 i = 0; i < g_config.cpus; ++i) add({u"PROCESSOR", kProcessor, u"Processor", u"ARM64 Processor", widen(cpu.name), widen(cpu.vendor)});
+    add({u"COMPUTER", kComputer, u"Computer", kX64 ? u"x64-based PC" : u"ARM64-based PC", widen(sys.model), widen(sys.manufacturer)});
+    for (u32 i = 0; i < g_config.cpus; ++i) add({u"PROCESSOR", kProcessor, u"Processor", kX64 ? u"Intel Processor" : u"ARM64 Processor", widen(cpu.name), widen(cpu.vendor)});
     // The names that Direct3D has for the adapter, and EnumDisplayDevices.
     const auto [adapter, id] = win32k::dxgk::shown_adapter();
     ListedDevice& disp = add({id, kDisplay, u"Display", adapter, u"", u"PocketNT"});

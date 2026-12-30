@@ -390,3 +390,22 @@ hand a file to Android.
 Joliet run only then: they make the tree of the disc beside the root, in `rootfs.disc`, with files of the right size that take no space, and note at each
 file where on the disc its contents are. So names, sizes and lists are those of ordinary files. Reading reads from the image; a file that is mapped, as
 programs are, is copied first, once. Drive E: is there for every process while a disc is in it, and refuses to be written to.
+
+## On computers
+
+The kernel is the same everywhere. What depends on the processor is behind `cpu.hpp`: `trap_arm64.cpp` and `enter_arm64.S`, `trap_x64.cpp` and
+`enter_x64.S`. The windows are those of the desktop on the phone: the shell draws all of it into one picture in shared memory, and another program
+shows that and sends back keys and the mouse.
+
+**Linux.** `pocketnt` runs on it as on Android. `linux/desktop` is that other program, with SDL, and under the name `pntsound` the sound of a
+session. Some of Windows' numbers for system calls on x64 are of calls that Linux shows no filter (`uretprobe`, `uprobe`): `ntdll.dll` gets others
+for them. 32-bit programs run on an x64 processor itself, through Windows' own `wow64cpu.dll`; each of their threads gets a selector for FS
+once, without which real processors refuse it whatever its base is. Before Windows hears of a GPU, `pntgpu` tries its driver in a process of its
+own, since a driver that fails often takes the process along.
+
+**Mac.** There is no Linux below, so PocketNT brings one, in a virtual machine of the Mac's own hypervisor. `macos/guest` is its only program
+that is always there, `macos/host` the Mac's side, and vsock connects the two. `C:` is a disk in a file; the Mac's folders come through virtiofs. The
+picture of the desktop, and the memory that Direct3D shares with `pntgpu`, are files in one such folder that both sides have mapped, so nothing is
+copied: `pntgpu` runs on the Mac, outside of the machine, and draws with MoltenVK. Metal has neither geometry shaders nor stream output. The
+vertex and the geometry shader become one vertex shader there that fetches its vertices itself, and a compute shader writes down
+what is streamed out. When the Mac wakes up, the Linux is told what time it is.

@@ -1,3 +1,4 @@
+#ifdef __aarch64__
 #include "unaligned.hpp"
 
 #include <fcntl.h>
@@ -240,3 +241,4 @@ void leave_detour(ucontext_t* uc, bool fault) {
 }
 
 }  // namespace pn
+#endif

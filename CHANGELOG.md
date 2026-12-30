@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.5.0
+
+- **On a Mac with an Apple chip**, the Windows desktop runs in a window, with sound and the Mac's GPU, and `cmd.exe`, PowerShell and other console programs run in the terminal ([docs/macos.md](docs/macos.md)).
+- **On Linux**, too, on ARM64 and x64, both without a virtual machine and without root ([docs/linux.md](docs/linux.md), [#247](https://github.com/everettjf/PocketNT/issues/247)). On x64, programs for x64 and 32-bit programs run on the processor itself.
+- **Geometry shaders and stream output** are right on more GPUs: Mali lost most of what a shader wrote to a second stream, and PowerVR has one stream only.
+- **OpenGL** converts matrices of every size into each other, without which Godot showed nothing of its scenes.
+- **Folders with many files** are faster where a program asks for one file at a time, as `xcopy` and installers do.
+- **File Explorer opened right after the start** of Windows no longer says now and then that a token does not exist.
+
 ## 0.3.5
 
 - **Console programs no longer end at random**: a request to the console could be read wrongly, depending on what was in memory before. Installers that start many of them were hit most.
@@ -7,7 +16,6 @@
 - **`copy *.txt`** and other names with wildcards work in every program.
 - **Message boxes** of PocketNT are as large as the rest of the desktop.
 - **A monitor** is among the devices, with its size: DB Browser for SQLite and others look for it.
-- **On a Mac with an Apple chip**, the Windows desktop runs in a window ([docs/macos.md](docs/macos.md)). It is in the source, and not among the downloads yet.
 - **Installers can add signed drivers** to Windows' driver store, so those that bring one go on. The drivers themselves do not run. By sinyuryuu, [#686](https://github.com/everettjf/PocketNT/pull/686) and [#687](https://github.com/everettjf/PocketNT/pull/687).
 - **Pipes that are not to wait** (`PIPE_NOWAIT`) no longer do: the installer of WeCom stopped at that before its window came ([#684](https://github.com/everettjf/PocketNT/issues/684)).
 

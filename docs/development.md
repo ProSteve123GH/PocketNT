@@ -204,7 +204,7 @@ Environment variables for debugging:
 | `POCKETNT_GPU_MEMORY=imported` | this way of sharing memory with the GPU and no other: `exported`, `plain`, `dmabuf` or `imported` |
 | `POCKETNT_GPU_CACHE=FILE` | where the pipelines that the GPU's driver has made are kept; without it `rootfs.pipelines`, beside the root |
 | `POCKETNT_GPU_SPIRV=DIR` | the SPIR-V of every shader is written there, for `spirv-dis` and `spirv-val` of the NDK |
-| `POCKETNT_GPU_LACKS=null,d24` | the GPU is one without these: `null` descriptors, instance `divisor`, `demote`, 24 bits of depth (`d24`), texels of alpha alone (`a8`), the block formats 1 to 3 (`bc`), 4 and 5 (`rgtc`), 6 and 7 (`bptc`), typed buffers that begin at any 16 bytes (`align`: only at 64), images it can compress (`compression`), vertex buffers that keep their strides (`strides`: older drivers of Mali mix them up), typed buffers of more than 65536 texels in one view (`texels`: PowerVR has no more), draws of as many vertices as were streamed out (`streamed`: Mali), clip distances (`clip`: Mali). `zero`: new images are magenta, which shows who counts on zeros |
+| `POCKETNT_GPU_LACKS=null,d24` | the GPU is one without these: `null` descriptors, instance `divisor`, `demote`, 24 bits of depth (`d24`), texels of alpha alone (`a8`), the block formats 1 to 3 (`bc`), 4 and 5 (`rgtc`), 6 and 7 (`bptc`), typed buffers that begin at any 16 bytes (`align`: only at 64), images it can compress (`compression`), vertex buffers that keep their strides (`strides`: older drivers of Mali mix them up), typed buffers of more than 65536 texels in one view (`texels`: PowerVR has no more), geometry shaders (`geometry`: Metal), stream output (`streams`: Metal), draws of as many vertices as were streamed out (`streamed`: Mali), clip distances (`clip`: Mali). `zero`: new images are magenta, which shows who counts on zeros |
 
 `--system` runs a program as the system account, as services run.
 
@@ -334,8 +334,18 @@ GPU, sound and the network. GitHub does that for every pull request via `dev.yml
 workflows on an ARM64 runner, with a Windows that `scripts/get_windows.py` and `pntsetup`
 get from Microsoft and install for the run; nothing of it is kept. The test harness is `scripts/ci_test.sh`.
 
-`./scripts/pack_linux.sh` makes the archive for ARM64 Linux ([linux.md](linux.md)) of the kernel, the drivers and the shell that were built before.
-GitHub takes each one through what that document says.
+The archives for Linux ([linux.md](linux.md)) are made of the kernel, the drivers and the shell that were built before, and of the program with the
+window, which is built in a container and needs Docker:
+
+```bash
+./linux/build_desktop.sh arm64 && ./scripts/pack_linux.sh arm64
+CPU=x64 ./scripts/build_kernel.sh && ./linux/build_desktop.sh x64 && ./scripts/pack_linux.sh x64
+```
+
+GitHub takes both through what that document says, on computers with these processors. `./scripts/test_linux_app.sh DIR` tests the window without
+a screen, with Xvfb or, with `WAYLAND=1`, Weston; `./scripts/test_local.sh` runs the guest tests on x64, too. Where a processor or a GPU has
+other answers than those of `tests/guest/*.expected`, they are in `on_x64` and `on_macos` there. QEMU's own x64 processor allows things that real
+ones do not, such as a segment without a selector: only a real one says that something works.
 
 On a Mac with an Apple chip, PocketNT runs in a virtual machine of its own ([macos.md](macos.md)). `macos/protocol.h` is what its two sides say to
 each other, `macos/host` the command, `macos/guest` the only program that is always there. To build the archive, after the kernel, the drivers and
@@ -351,6 +361,14 @@ the shell:
 That also makes `build/PocketNT.app`, the desktop in a window (`macos/app`). `./scripts/test_macos_app.sh WINDOWS.IMG` tests it with copies of a disk
 that has Windows; its window stays behind the others meanwhile. `POCKETNT_DISK` gives the app another disk, and `POCKETNT_VERBOSE=1` writes every system
 call to `~/Library/Logs/PocketNT/kernel.log`, which makes Windows many times slower.
+
+A Mac opens an app from the internet without a warning only if Apple's notary has seen it. That needs a paid developer account, whose name and
+app-specific password are in the environment (`APPLE_ID`, `APPLE_SPECIFIC_PASSWORD`, `APPLE_TEAM_ID`):
+
+```bash
+SIGN_AS="Developer ID Application: …" ./scripts/pack_macos.sh
+./scripts/notarize_macos.sh
+```
 
 GitHub does nothing of this: its Macs offer no virtual machines. Build and test it on yours: `./scripts/test_macos.sh DIR` those of the command, and
 `BUSYBOX=FILE ./scripts/test_macos.sh DIR guest` the guest tests, where DIR is the unpacked archive after `setup.sh`.

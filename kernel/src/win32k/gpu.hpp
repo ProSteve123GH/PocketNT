@@ -18,6 +18,7 @@ struct GpuProcessStats {
 
 // What the driver for the phone's GPU (driver/umd) asks of the kernel.
 NTSTATUS gpu_escape(::gpu::Escape& e);
+bool gpu_remote_info(::gpu::DeviceInfo& info);  // asks the computer around this Linux (macos/)
 // The number of what was submitted last, whether the GPU has finished a submission (or is gone), and a wait for that.
 u32 gpu_submitted();
 bool gpu_done(u32 serial);

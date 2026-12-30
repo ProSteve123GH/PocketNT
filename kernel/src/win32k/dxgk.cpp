@@ -56,7 +56,7 @@ constexpr u32 kAdapterInfo[2][5] = {{kGpu, kGpuLuidLow, kLuidHigh, 1, 0}, {kAdap
 bool have_gpu() {
     static const bool yes = [] {
         const char* v = std::getenv("POCKETNT_GPU");  // 0: do without it
-        if ((v && *v == '0') || !gpu_available()) return false;
+        if ((v && *v == '0') || !gpu_usable()) return false;
         ResolvedPath rp;
         return nt_success(resolve_nt_path(u"\\??\\C:\\Windows\\System32\\pntd3d.dll", rp)) && rp.exists;  // and the driver
     }();

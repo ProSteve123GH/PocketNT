@@ -1170,13 +1170,23 @@ static NTSTATUS query_directory(Call& c, u64 h, u64 iosb, u64 buf, u32 len, u32 
     bool first = !f->listed;
     if (!f->listed || restart) {
         f->entries.clear();
-        if (f->pipe_dir) {
+        f->mask = mask_ptr ? read_ustr(mask_ptr) : u"";
+        if (!f->pipe_dir && !f->mask.empty() && f->mask != u"." && f->mask != u".." && f->mask.find_first_of(u"*?<>\"") == f->mask.npos &&
+            entry_named(f->host_path, narrow(f->mask), f->entries)) {
+            // Programs ask for a single file more often than for all: that is known without reading the folder.
+        } else if (f->pipe_dir) {
             for (auto& p : pipe_list()) f->entries.push_back(narrow(p.first));
         } else {
             DIR* d = opendir(f->host_path.c_str());
             if (!d) return errno_status(errno);
             while (dirent* e = readdir(d)) f->entries.emplace_back(e->d_name);
             closedir(d);
+            // Every folder but a drive's first has these two, also an empty one. Linux has them in all of them, the Mac's shared ones in none.
+            std::u16string path = f->nt_path;
+            while (path.ends_with(u'\\')) path.pop_back();
+            const bool first_one = path.ends_with(u':') || (path.starts_with(u"\\Device\\") && path.find(u'\\', 8) == path.npos);
+            std::erase_if(f->entries, [](const std::string& n) { return n == "." || n == ".."; });
+            if (!first_one) f->entries.insert(f->entries.end(), {".", ".."});
         }
         std::sort(f->entries.begin(), f->entries.end(), [](const std::string& a, const std::string& b) {
             auto rank = [](const std::string& n) { return n == "." ? 0 : n == ".." ? 1 : 2; };  // programs count on these coming first
@@ -1185,7 +1195,6 @@ static NTSTATUS query_directory(Call& c, u64 h, u64 iosb, u64 buf, u32 len, u32 
         });
         f->listed = true;
         f->next_entry = 0;
-        f->mask = mask_ptr ? read_ustr(mask_ptr) : u"";
         PN_TRACE("    list %s for '%s'", f->host_path.c_str(), narrow(f->mask).c_str());
     }
     u64 at = buf, prev = 0;
@@ -1832,7 +1841,8 @@ NTSTATUS map_section(const std::shared_ptr<Section>& sec, u64& base, u64 zero_bi
     if (sec->image) {
         // The translator of 32-bit programs keeps the address of a page of its own in 32 bits. Above 4 GB they were also those of a page
         // that the program can have, and its code there was run as ARM64 code, untranslated. The end is out of the program's way.
-        if (g_wow && !base && !zero_bits && sec->nt_path.find(u"\\xtajit") != std::u16string::npos)
+        // An x64 processor needs none: wow64cpu.dll goes to the program's code and back, which has an address of its in 32 bits.
+        if (g_wow && !base && !zero_bits && (sec->nt_path.find(u"\\xtajit") != std::u16string::npos || upcase(sec->nt_path).ends_with(u"\\WOW64CPU.DLL")))
             zero_bits = 0xFFFFFFFF, sec->last = true;
         s = map_image(sec, base, zero_bits);
         if (!nt_success(s)) return s;

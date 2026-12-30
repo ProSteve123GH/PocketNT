@@ -39,6 +39,11 @@ u64 interrupt_time_100ns();
 u32 tick_count();
 // What QueryPerformanceCounter tells: the processor's counter, which ntdll reads by itself. Where the firmware has not
 // said how fast that is, it is a clock of 10 MHz, and a system call.
+#ifdef __x86_64__
+inline u64 counter_frequency() { return 0; }
+inline u64 performance_frequency() { return 10'000'000; }
+inline u64 performance_counter() { return interrupt_time_100ns(); }
+#else
 inline u64 counter_frequency() {
     u64 v;
     asm volatile("mrs %0, cntfrq_el0" : "=r"(v));
@@ -54,6 +59,7 @@ inline u64 performance_counter() {
     asm volatile("isb; mrs %0, cntvct_el0" : "=r"(v));
     return v;
 }
+#endif
 // In the session's host: keeps the time that programs read from memory. busy: something is going on.
 [[noreturn]] void keep_time(const std::atomic<u32>& microseconds);
 
