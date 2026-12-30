@@ -379,7 +379,7 @@ abstract class PanelActivity extends Activity implements Link.Listener {
     /** Automatic DPI for this screen when no custom display scale is chosen. */
     protected int autoDpi() {
         if (Gpu.unfit()) return 96;  // the CPU draws everything: fewer pixels matter more than sharp ones
-        if (isExternalOutputActive() && ExternalOutput.mode(getApplicationContext()) == ExternalOutput.MODE_EXTEND) {
+        if (isExternalOutputActive() && (ExternalOutput.mode(getApplicationContext()) == ExternalOutput.MODE_MIRROR || ExternalOutput.mode(getApplicationContext()) == ExternalOutput.MODE_EXTEND)) {
             int w = session != null ? session.external().rawWidth() : 0;
             if (w >= 3200) return 192;
             if (w >= 2400) return 120;

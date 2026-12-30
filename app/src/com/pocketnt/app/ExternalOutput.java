@@ -389,10 +389,28 @@ final class ExternalOutput {
         int w = view != null && view.getWidth() > 0 ? view.getWidth() : rawWidth;
         int h = view != null && view.getHeight() > 0 ? view.getHeight() : rawHeight;
         if (w <= 0 || h <= 0) return;
- 
-        boolean changed = w != targetWidth || h != targetHeight;
-        targetWidth = w;
-        targetHeight = h;
+
+        SharedPreferences prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE);
+        int res = prefs.getInt(PanelActivity.PREF_RES_SCALE, 100);
+        int outW, outH;
+        if (res == 0) {
+            outW = Math.max(MIN_W, Math.min(MAX_DIM, prefs.getInt(PanelActivity.PREF_RES_W, 1280)));
+            outH = Math.max(MIN_H, Math.min(MAX_DIM, prefs.getInt(PanelActivity.PREF_RES_H, 720)));
+        } else {
+            if (res != 25 && res != 35 && res != 50 && res != 75 && res != 100) res = 100;
+            outW = Math.max(MIN_W, Math.min(MAX_DIM, Math.round(w * res / 100f)));
+            outH = Math.max(MIN_H, Math.min(MAX_DIM, Math.round(h * res / 100f)));
+            int shIdx = prefs.getInt(MainActivity.PREF_SHAPE, 0);
+            if (shIdx > 0 && shIdx < MainActivity.SHAPES.length) {
+                int[] sh = PanelActivity.shaped(outW, outH, MainActivity.SHAPES[shIdx][0], MainActivity.SHAPES[shIdx][1]);
+                outW = Math.max(MIN_W, Math.min(MAX_DIM, sh[0]));
+                outH = Math.max(MIN_H, Math.min(MAX_DIM, sh[1]));
+            }
+        }
+        boolean changed = outW != targetWidth || outH != targetHeight;
+        targetWidth = outW;
+        targetHeight = outH;
+        session.showDesktop(outW, outH, 0);
         if (changed) notifyListener();
     }
 
@@ -403,7 +421,7 @@ final class ExternalOutput {
         v.setSmoothWhenZoomed(prefs.getBoolean(PanelActivity.PREF_SMOOTH_ZOOM, true));
         v.setPointerSize(prefs.getInt("pointer size", 100));
         v.setFillScreen(isFillEnabled(app));
-        v.setCover(mode(app) == MODE_MIRROR);
+        v.setCover(false);
     }
 
     // ---- Frame, cursor and IME updates ----

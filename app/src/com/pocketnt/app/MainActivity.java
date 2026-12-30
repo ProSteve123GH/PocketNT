@@ -466,9 +466,7 @@ public final class MainActivity extends PanelActivity {
             session.displayDpi(configuredDpi());
         if (session.external().isActive()) {
             int extMode = ExternalOutput.mode(this);
-            if (extMode == ExternalOutput.MODE_MIRROR) {
-                // fall through: phone keeps showing the desktop
-            } else if (extMode == ExternalOutput.MODE_EXTEND) {
+            if (extMode == ExternalOutput.MODE_EXTEND) {
                 int[] phone = desktopSize();
                 int tvW = session.external().rawWidth();
                 if (tvW <= 0) tvW = phone[0];
@@ -478,10 +476,16 @@ public final class MainActivity extends PanelActivity {
                 int combinedH = Math.max(phone[1], tvH);
                 session.showDesktop(combinedW, combinedH, edge());
                 return;
+            } else if (extMode == ExternalOutput.MODE_MIRROR) {
+                session.external().syncSize();
+                if (panel != null) panel.setFillScreen(false);
+                return;
             } else {
                 session.external().syncSize();
                 return;
             }
+        } else if (panel != null) {
+            panel.setFillScreen(false);
         }
         int[] size = isShown() ? desktopSize() : new int[] {0, 0};
         session.showDesktop(size[0], size[1], edge());

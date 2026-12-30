@@ -320,11 +320,11 @@
     <string name="display_external_fill_about">拉伸画面以铺满整个外接屏幕并消除黑边，适合 16:10 显示器仅收到 16:9 信号时使用。</string>
     <string name="display_external_mode">外接显示器模式</string>
     <string name="display_external_mode_off">关闭</string>
-    <string name="display_external_mode_mirror">镜像（双屏同时显示）</string>
+    <string name="display_external_mode_mirror">镜像（外接分辨率）</string>
     <string name="display_external_mode_extend">扩展（第二屏幕）</string>
     <string name="display_external_mode_extend_unsupported">扩展模式需要内核多显示器支持，暂不可用。</string>
     <string name="display_external_mode_off_hint">外接显示器模式已关闭。请在显示设置中更改。</string>
-    <string name="display_external_mode_about">选择 Windows 使用外接显示器的方式：关闭、镜像（双屏同时显示），或扩展为第二屏幕。</string>
+    <string name="display_external_mode_about">选择 Windows 使用外接显示器的方式：关闭、镜像（桌面采用外接显示器分辨率，手机按原比例适配，可能有黑边），或扩展为第二屏幕。</string>
     <string name="external_none">未连接外接显示器。</string>
     <string name="external_pick">选择外接显示器</string>
     <string name="external_failed">无法在外接屏幕上显示 Windows。</string>

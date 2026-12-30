@@ -87,12 +87,19 @@ final class PanelView extends View {
     }
 
     private boolean zoomable = true;  // with two fingers
+    private boolean fillScreen;
 
     void setZoomable(boolean on) {
         zoomable = on;
         if (on || zoom == 1) return;
         zoom = 1;
         panX = panY = 0;
+        invalidate();
+    }
+
+    void setFillScreen(boolean on) {
+        if (fillScreen == on) return;
+        fillScreen = on;
         invalidate();
     }
 
@@ -294,6 +301,11 @@ final class PanelView extends View {
         int bw = b != null ? b.getWidth() : externalDesktopW;
         int bh = b != null ? b.getHeight() : externalDesktopH;
         if (bw <= 0 || bh <= 0 || getWidth() <= 0 || getHeight() <= 0) return 0;
+        if (!externalTouchpad && fillScreen) {
+            dst.set(0, 0, getWidth(), getHeight());
+            paint.setFilterBitmap(true);
+            return Math.min(getWidth() / (float) bw, getHeight() / (float) bh);
+        }
         if (externalTouchpad) {
             float scale = Math.min(getWidth() / (float) bw, getHeight() / (float) bh);
             float w = bw * scale, h = bh * scale;
