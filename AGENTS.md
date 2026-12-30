@@ -81,3 +81,11 @@ session, use `python3 scripts/handoff.py flag <session-id> "<description>" [file
 
 `handoff.md` and `handoff.lock` are both gitignored — `handoff.lock` guards concurrent writes automatically (no action needed by sessions). Never commit `handoff.md`. If you know another Orchestrator
 session's ID and need an immediate reply, send it a prompt with `tools.opencode.session.prompt`.
+
+When a task is finished (or blocked), every Orchestrator session MUST send a final report to
+`PocketNT-Fork-GENERAL` in BOTH places: post it with
+`python3 scripts/handoff.py say <your-session-name> "<report>"`, and send the same report directly
+with `tools.opencode.session.prompt({ sessionID: "ses_d3e53099effe4jSAkb7Yk349K2", text: "<report>" })`.
+The report covers: task summary, changed files / commit or branch ref, verification commands and
+actual outcomes, known gaps or unverified behaviour, and open questions. Report blockers to
+GENERAL immediately with a concrete question.
