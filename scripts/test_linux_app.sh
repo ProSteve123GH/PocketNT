@@ -20,13 +20,15 @@ if [ -n "${WAYLAND:-}" ]; then
     mkdir -m 700 "$XDG_RUNTIME_DIR"
     weston --backend=headless-backend.so --width=2000 --height=1400 --socket=pnt --idle-time=0 >"$work/screen.txt" 2>&1 &
     screen=$!
-    for ((i = 0; i < 50; i++)); do [ -S "$XDG_RUNTIME_DIR/pnt" ] && break; sleep 0.1; done
+    for ((i = 0; i < 600; i++)); do [ -S "$XDG_RUNTIME_DIR/pnt" ] && break; sleep 0.1; done
+    [ -S "$XDG_RUNTIME_DIR/pnt" ] || { echo "Weston did not start:" >&2; cat "$work/screen.txt" >&2; exit 2; }
 else
     export SDL_VIDEO_DRIVER=x11
     exec 8>"$work/number.txt"
     Xvfb -displayfd 8 -screen 0 2000x1400x24 -nolisten tcp >"$work/screen.txt" 2>&1 &
     screen=$!
-    for ((i = 0; i < 50; i++)); do [ -s "$work/number.txt" ] && break; sleep 0.1; done
+    for ((i = 0; i < 600; i++)); do [ -s "$work/number.txt" ] && break; sleep 0.1; done  # slow the first time on a new machine
+    [ -s "$work/number.txt" ] || { echo "Xvfb did not start:" >&2; cat "$work/screen.txt" >&2; exit 2; }
     DISPLAY=:$(cat "$work/number.txt")
     export DISPLAY
 fi
@@ -113,7 +115,23 @@ killed() {  # nothing of Windows stays when the window's program is ended from o
     return 1
 }
 
-[ $# -gt 0 ] || set -- explorer explorer explorer typing asks clipboard size restart opens killed
+updates() {  # one that is newer is told of, once a day; the same version and an older one are not
+    local v state=$XDG_STATE_HOME/pocketnt
+    for v in 99.0 "$("$dir/pocketnt-desktop" --version | cut -d' ' -f2)" 0.3.10; do
+        rm -f "$state/looked-for-updates"
+        export POCKETNT_PRETEND_LATEST=$v
+        start && rest 1 || return
+        if [ "$v" = 99.0 ]; then until_line '^new version 99.0$' || return; elif grep '^new version' "$work/out"; then return 1; fi
+        tell quit; ends 20 || return
+    done
+    export POCKETNT_PRETEND_LATEST=99.0
+    start && rest 1 && ! grep '^new version' "$work/out" && tell quit && ends 20 || return  # asked a moment ago
+    rm -f "$state/looked-for-updates"; "$dir/pocketnt-desktop" --no-updates >/dev/null
+    start && rest 1 && ! grep '^new version' "$work/out" && tell quit && ends 20 || return
+    "$dir/pocketnt-desktop" --updates >/dev/null; unset POCKETNT_PRETEND_LATEST
+}
+
+[ $# -gt 0 ] || set -- explorer explorer explorer typing asks clipboard size restart opens updates killed
 for t; do
     from=$SECONDS
     if $t; then echo "ok   $t ($((SECONDS - from)) s)"; ((passed++)); else

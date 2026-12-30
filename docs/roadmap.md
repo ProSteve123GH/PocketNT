@@ -247,7 +247,7 @@ Larger pieces, which would hold up the fixes:
 - Nitro PDF ([#248](https://github.com/everettjf/PocketNT/issues/248)), and the [verification of developers](https://developer.android.com/developer-verification), which Android will ask for everywhere in 2027.
 
 Without a version yet: touches that reach programs as touches ([#698](https://github.com/everettjf/PocketNT/issues/698)), and several desktops ([#696](https://github.com/everettjf/PocketNT/issues/696)). Resource Monitor ([#126](https://github.com/everettjf/PocketNT/issues/126)) needs the kernel's trace events, which PocketNT does not have. USB devices, a camera ([#282](https://github.com/everettjf/PocketNT/issues/282)) and the phone's SD card are asked for as well. PocketNT on
-Linux computers ([#247](https://github.com/everettjf/PocketNT/issues/247)) and Macs are the subject of 0.5.0, below.
+Linux computers ([#247](https://github.com/everettjf/PocketNT/issues/247)) and Macs came with 0.5.0, below.
 
 ## 0.3.0: Games (done)
 
@@ -272,7 +272,7 @@ a keyboard with all the keys of a PC, and the GPU in Task Manager.
 
 A small one: in 0.3.2 File Explorer did not open ([#691](https://github.com/everettjf/PocketNT/issues/691)).
 
-## 0.3.5: What 0.3.2 has left open
+## 0.5.1: What 0.3.2 has left open
 
 **Windows:** the panels of MetaTrader's Expert Advisors ([#605](https://github.com/everettjf/PocketNT/issues/605)).
 
@@ -314,11 +314,11 @@ out may not help there.
 
 **Done when** each point is fixed or has a reason in its issue, all tests pass on both phones, and an installation from nothing works.
 
-## 0.5.0: Computers (beta)
+## 0.5.0: Computers (done, in beta)
 
 The same kernel on computers with Linux ([#247](https://github.com/everettjf/PocketNT/issues/247)) and on Macs with an Apple chip. The phone versions go on meanwhile.
 
-All of it is written, tested and in the source; there are no downloads yet. Linux and the Mac stay in beta until more computers than ours have
+What was finished for a 0.3.5 is in it, too. Linux and the Mac stay in beta until more computers than ours have
 run it.
 
 - **The command line** for [Linux](linux.md), on ARM64 and x64, and for the [Mac](macos.md).
@@ -327,7 +327,7 @@ run it.
 - **The GPU**: on Linux through its Vulkan driver, on the Mac through Metal. On Linux it has been tried with Mesa's software driver only; what
   drivers of AMD, Intel and NVIDIA do, those who have them will have to tell.
 
-## 0.3.x: More games
+## 0.5.x: More games
 
 
 1. A list of ten free games, for ARM64 and x64, each measured, so that progress can be seen. Unity games are among them, since they run

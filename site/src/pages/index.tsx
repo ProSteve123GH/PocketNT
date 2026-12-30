@@ -30,7 +30,7 @@ export default function Home() {
           <p className={styles.lead}>
             PocketNT is an NT kernel that runs as an ordinary Android app, without a virtual machine. ARM64 programs run on the
             phone's own processor as they are. Programs for Intel and AMD (x64, and 32-bit x86) run too, with Prism, the translator
-            that Windows 11 for Arm brings. Linux and Mac are in beta and come with version 0.5.0.
+            that Windows 11 for Arm brings. Linux and Mac are in beta, new in version 0.5.0.
           </p>
           <div className={styles.go}>
             <Link className={styles.main} to={`${github}/releases/latest`}>Download the APK</Link>
@@ -66,8 +66,8 @@ export default function Home() {
               <Picture name="mac-game" height={900} alt="A window on a Mac desktop in which SuperTuxKart runs: a kart on a sandy track">SuperTuxKart for Windows on a Mac's GPU. The desktop around the window is drawn.</Picture>
             </div>
             <p>
-              On computers, <code>cmd.exe</code>, PowerShell and other console programs run in the terminal, too. There are no downloads
-              for Linux and Mac before 0.5.0; until then they can be <Link to="/docs/development">built from the source</Link>.
+              On computers, <code>cmd.exe</code>, PowerShell and other console programs run in the terminal, too. The downloads
+              for all three systems are on <Link to={`${github}/releases/latest`}>the page of the latest version</Link>.
             </p>
           </section>
 

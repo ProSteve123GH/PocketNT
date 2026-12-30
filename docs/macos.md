@@ -1,12 +1,13 @@
 # On a Mac with an Apple chip
 
-**Beta, for version 0.5.0.** There are two ways to use PocketNT on a Mac, each with a Windows of its own:
+**Beta, since version 0.5.0.** There is one download, the app, and two ways to use it, with the same Windows:
 
 - [The app](#the-app) shows the Windows desktop in a window.
 - [The command](#the-command) runs `cmd.exe`, PowerShell and other console programs from the Mac's terminal. What programs print and their exit codes are
   passed on, so scripts can use them.
 
-Both have sound, and the app draws with the Mac's GPU. Neither is among the downloads before that version; [development.md](development.md) says how to build them.
+Both have sound, and the app draws with the Mac's GPU. The [download](https://github.com/everettjf/PocketNT/releases/latest) is
+`PocketNT-VERSION-macos-arm64.zip`; [development.md](development.md) says how to build them.
 
 PocketNT needs a Linux. On a Mac it brings one: 8 MB, in a small virtual machine that the first command starts in about a fifth of a second
 and that turns itself off when nobody has used it for a minute. You need not install or set up anything else, and no password is asked for.
@@ -17,14 +18,14 @@ and that turns itself off when nobody has used it for a minute. You need not ins
 - About **16 GB of free space** while Windows is installed. The download is 6.4 GB of it, and is removed afterwards.
 - A **license for Windows 11**.
 
-The archive contains no Windows. The script gets it from Microsoft, whose license terms apply to it. Whether they allow what you have in mind
+The app contains no Windows. It gets it from Microsoft, whose license terms apply to it. Whether they allow what you have in mind
 is for you to find out. In particular, **it is not settled whether they cover use in CI**, on computers that are not yours.
 
 ## The app
 
 ![The Windows desktop with File Explorer and Task Manager in a window on a Mac; the desktop around it is drawn](../site/static/images/mac.jpg)
 
-Open `PocketNT.app`. The first time it asks for the language of Windows and whether you accept Microsoft's terms, then downloads and installs Windows.
+Unpack the archive, move `PocketNT.app` to your programs and open it. The first time it asks for the language of Windows and whether you accept Microsoft's terms, then downloads and installs Windows.
 A download that was interrupted goes on where it stopped. Windows is in `~/Library/Application Support/PocketNT/windows.img`.
 
 - **Keys.** Command and Control are both Windows' Ctrl, so ⌘C and ⌘V copy and paste. Option is Alt. The right Command key is the Windows key.
@@ -42,16 +43,18 @@ If something goes wrong, attach `~/Library/Logs/PocketNT/kernel.log` to your [re
 
 ## The command
 
+It is inside the app. A link makes it short to call:
+
 ```bash
-tar -xzf PocketNT-macos-arm64.tar.gz
-cd PocketNT-macos-arm64
-./setup.sh
+sudo mkdir -p /usr/local/bin
+sudo ln -s /Applications/PocketNT.app/Contents/Resources/pocketnt/pocketnt /usr/local/bin/pocketnt
 ```
 
-It asks whether you accept Microsoft's terms, downloads Windows, checks every byte and unpacks what is needed into `windows.img`, the disk of the
-virtual machine. A download that was interrupted goes on where it stopped.
+It uses the Windows that the app has installed, also while the app runs. The examples below say `./pocketnt`, as from the folder `/Applications/PocketNT.app/Contents/Resources/pocketnt`.
+Without the app's window, as over SSH or in scripts, `./setup.sh` in that folder installs Windows. It asks whether you accept Microsoft's terms, downloads Windows, checks
+every byte and unpacks what is needed into `windows.img`, the disk of the virtual machine. A download that was interrupted goes on where it stopped.
 
-Keep the folder somewhere in your home folder. What you build yourself is not notarized by Apple. That matters only after a browser has
+The download is notarized by Apple. What you build yourself is not notarized by Apple. That matters only after a browser has
 downloaded it, on another Mac: macOS refuses it there.
 
 | Option | |
@@ -62,7 +65,7 @@ downloaded it, on another Mac: macOS refuses it there.
 | `--keep-image` | keeps the downloaded file |
 | `--disk FILE` | puts Windows somewhere else; `pocketnt --disk FILE` or the variable `POCKETNT_DISK` says so later |
 
-`windows.img` says that it has 256 GB, but takes only what is in it, about 6 GB at first. To remove everything, run `./pocketnt --stop` and delete the folder.
+`windows.img` says that it has 256 GB, but takes only what is in it, about 6 GB at first. To remove everything, run `./pocketnt --stop`, and delete the app and the folder in `Application Support`.
 
 ### Run
 
@@ -98,7 +101,7 @@ All commands with the same disk share one, so terminals and scripts can use Wind
 
 | | |
 | --- | --- |
-| `./pocketnt --stop` | turns it off at once, with all that runs in it |
+| `./pocketnt --stop` | turns it off at once, with all that runs in it, the app's desktop too |
 | `POCKETNT_IDLE` | how many seconds it waits for the next program (60); `0`: for ever |
 | `POCKETNT_CPUS` | its processors (all of the Mac's) |
 | `POCKETNT_MEMORY` | the most memory it takes, in GB (a quarter of the Mac's, from 2 to 8) |
@@ -115,11 +118,10 @@ If it does not start, `pocketnt` shows its log. `--log 'k.log' -v` before the pr
 
 ### Update
 
-Unpack the new archive over the old one, then give Windows the new drivers:
+Once a day the app asks GitHub whether there is a new PocketNT, and shows it. GitHub sees that request like a visit to its website; nothing about you or
+the Mac is added to it. *PocketNT* → *Check Once a Day* turns it off, and *Check for a New Version…* asks at once. Put the new app in the place of the old one.
 
-```bash
-./setup.sh --update
-```
+The new app gives Windows its new drivers when you open it. Who uses the command only runs `./setup.sh --update` instead.
 
 ## What does not work yet
 

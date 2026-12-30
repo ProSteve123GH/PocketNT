@@ -6,7 +6,8 @@
 set -eu
 here=$(cd "$(dirname "$0")" && pwd)
 system=$(uname -s)
-if [ "$system" = Darwin ]; then place=--disk usual=windows.img; else place=--root usual=rootfs; fi
+if [ "$system" = Darwin ]; then place=--disk usual=$here/windows.img; else place=--root usual=$here/rootfs; fi
+case $here in *.app/Contents/Resources/pocketnt) usual="$HOME/Library/Application Support/PocketNT/windows.img" ;; esac  # that of the app
 
 usage() {
     cat <<EOF
@@ -18,7 +19,7 @@ usage: ./setup.sh [options]
   --image FILE       use this file, one of those of docs/windows-image.md, and download nothing
   --edge             Microsoft Edge, too, as on phones: 750 MB more
   --keep-image       keep the downloaded file, windows-CODE.esd beside Windows
-  $place $([ $place = --root ] && echo "DIR " || echo FILE)        where Windows goes (default: $usual beside this script)
+  $place $([ $place = --root ] && echo "DIR " || echo FILE)        where Windows goes (default: $usual)
 EOF
     exit "$1"
 }
@@ -29,7 +30,7 @@ fail() {
 
 bytes_of() { if [ -f "$1" ]; then wc -c <"$1"; else echo 0; fi; }
 
-update=0 accepted=0 edge= language=en image= keep=0 root=$here/$usual
+update=0 accepted=0 edge= language=en image= keep=0 root=$usual
 while [ $# -gt 0 ]; do
     case $1 in
         --accept-license) accepted=1 ;;
@@ -58,7 +59,7 @@ case $(uname -m) in
     *) fail "this computer is $(uname -m). PocketNT needs an ARM64 or an x64 one." ;;
 esac
 grep -q "$([ $for = x64 ] && echo _x64FRE_ || echo _A64FRE_)" "$here/windows-images.txt" ||
-    fail "this archive is for another processor. This computer needs PocketNT-linux-$(echo $for | tr ARM arm).tar.gz."
+    fail "this archive is for another processor. This computer needs the one for linux-$(echo $for | tr ARM arm)."
 case $system in
     Linux)
         page=$(getconf PAGESIZE 2>/dev/null || getconf PAGE_SIZE 2>/dev/null || echo 4096)
@@ -194,4 +195,4 @@ trap - INT TERM
 [ $keep = 1 ] || rm -f "$image"
 
 echo "Windows is in $root. Try it:"
-if [ "$root" = "$here/$usual" ]; then echo "    $here/pocketnt cmd.exe /c ver"; else echo "    $here/pocketnt $place $root cmd.exe /c ver"; fi
+if [ "$root" = "$usual" ]; then echo "    $here/pocketnt cmd.exe /c ver"; else echo "    $here/pocketnt $place $root cmd.exe /c ver"; fi

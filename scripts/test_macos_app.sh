@@ -92,7 +92,15 @@ sleeps() {  # as after the Mac has slept: nothing has run for a minute, and the 
     exec 7>&-; kill "$pid"; wait "$pid" 2>/dev/null; pid=
 }
 
-[ $# -gt 0 ] || set -- explorer explorer explorer explorer explorer typing asks clipboard size restart opens sleeps
+updates() {  # one that is newer is told of, not the same version
+    export POCKETNT_PRETEND_LATEST=99.0
+    start && until_line '^new version 99.0$' && tell quit && ends 20 || return
+    POCKETNT_PRETEND_LATEST=$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")
+    start again && sleep 1 && ! grep '^new version' "$work/out" && tell quit && ends 20 || return
+    unset POCKETNT_PRETEND_LATEST
+}
+
+[ $# -gt 0 ] || set -- explorer explorer explorer explorer explorer typing asks clipboard size restart opens updates sleeps
 for t; do
     from=$SECONDS
     if $t; then echo "ok   $t ($((SECONDS - from)) s)"; ((passed++)); else

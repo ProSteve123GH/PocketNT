@@ -4,14 +4,12 @@
 
 - **On a Mac with an Apple chip (beta)**, the Windows desktop runs in a window, with sound and the Mac's GPU, and `cmd.exe`, PowerShell and other console programs run in the terminal ([docs/macos.md](docs/macos.md)).
 - **On Linux (beta)**, too, on ARM64 and x64, both without a virtual machine and without root ([docs/linux.md](docs/linux.md), [#247](https://github.com/everettjf/PocketNT/issues/247)). On x64, programs for x64 and 32-bit programs run on the processor itself.
+- **On a computer, too, PocketNT says when there is a new version**, at most once a day, and opens its page if you want it. It can be turned off.
 - **Geometry shaders and stream output** are right on more GPUs: Mali lost most of what a shader wrote to a second stream, and PowerVR has one stream only.
 - **OpenGL** converts matrices of every size into each other, without which Godot showed nothing of its scenes.
 - **Folders with many files** are faster where a program asks for one file at a time, as `xcopy` and installers do.
 - **File Explorer opened right after the start** of Windows no longer says now and then that a token does not exist.
 - **A sentence or password that comes at once**, from an input method or a password manager, keeps its capitals and signs: `from Windows, 1!` could become `from WindoWs, 11`.
-
-## 0.3.5
-
 - **Console programs no longer end at random**: a request to the console could be read wrongly, depending on what was in memory before. Installers that start many of them were hit most.
 - **Programs hear of changes in the registry**, those of other programs too. Google Chrome's installer could fail with error 1603 without that.
 - **`copy *.txt`** and other names with wildcards work in every program.

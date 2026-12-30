@@ -389,6 +389,19 @@ asks whether Microsoft still has the Windows images the app downloads. With `--x
 32-bit parts by; run it so after every change to what `setup/main.cpp` takes for that part. `scripts/check_programs.py` asks the
 makers of the programs in *Get programs* the same, and compares the checksums. GitHub runs both once a week.
 
+## A release
+
+A release has four files. The app looks for the APK under exactly this name when it offers an update.
+
+| File | Made by |
+| --- | --- |
+| `PocketNT-VERSION.apk` | `POCKETNT_RELEASE=1 scripts/build_apk.sh`, `scripts/sign_apk.sh` |
+| `PocketNT-VERSION-linux-x64.tar.gz`, `PocketNT-VERSION-linux-arm64.tar.gz` | `linux/build_desktop.sh`, `scripts/pack_linux.sh`, for each |
+| `PocketNT-VERSION-macos-arm64.zip` | `macos/build_guest.sh`, `macos/build_host.sh`, `scripts/pack_macos.sh`, `scripts/notarize_macos.sh` |
+
+The version is in `app/AndroidManifest.xml`, for all of them. Build everything again after it has changed, `macos/build_host.sh` too, which writes it into the
+Mac's app. Before the release each of them is installed once as a user would, and the phone is compared with the version before: start, memory, `scripts/bench.sh` and `gpu.exe -b`.
+
 ## How fast it is
 
 `scripts/bench.sh` on a Pixel 10 Pro with PocketNT 0.2.6, the better of two runs. The same source is built for each kind of processor; x64 and x86 go through Prism.

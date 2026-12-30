@@ -14,12 +14,10 @@ a translator for them, Prism, and PocketNT runs it.
 | | |
 | --- | --- |
 | **Android** | Phones and tablets, ARM64: [download the APK](https://github.com/everettjf/PocketNT/releases) |
-| **Linux** (beta) | Computers with ARM64 or x64, without a virtual machine: [docs/linux.md](docs/linux.md) |
-| **macOS** (beta) | Macs with an Apple chip: [docs/macos.md](docs/macos.md) |
+| **Linux** (beta) | Computers with ARM64 or x64, without a virtual machine: [download and use](docs/linux.md) |
+| **macOS** (beta) | Macs with an Apple chip: [download and use](docs/macos.md) |
 
-Linux and macOS come with version 0.5.0. Until then there are no downloads for them, but they can be [built from the source](docs/development.md).
-
-**New in 0.3.x**: OpenGL up to 3.3 on the phone's GPU, for games such as SuperTuxKart and Luanti, game controllers, x64 programs that start faster from the second time on, a keyboard with all the keys of a PC, sleep, the GPU in Task Manager, and many repairs from what people reported. The [changelog](CHANGELOG.md) has all of it. The video above shows x64 programs, new in 0.2.0 (1:40). The first video shows the way
+**New in 0.5.0**: Linux and macOS, as a beta, and on every system fewer console programs and installers that end at random, sentences from input methods and password managers that keep their capitals and signs, and faster folders with many files. 0.3 brought OpenGL up to 3.3 on the phone's GPU, for games such as SuperTuxKart and Luanti, game controllers, x64 programs that start faster from the second time on, a keyboard with all the keys of a PC, sleep, the GPU in Task Manager, and many repairs. The [changelog](CHANGELOG.md) has all of it. The video above shows x64 programs, new in 0.2.0 (1:40). The first video shows the way
 [from the download of Windows to its desktop](https://youtu.be/SWrLO1bKi5s) (1:49):
 
 [<img src="site/static/images/video.jpg" width="320" alt="Watch the first video on YouTube: PocketNT 0.1.0, from the download of Windows to its programs">](https://youtu.be/SWrLO1bKi5s)

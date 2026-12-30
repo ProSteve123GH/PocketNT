@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Packs PocketNT for a computer with Linux (docs/linux.md): build/PocketNT-linux-arm64.tar.gz, or with the argument x64
-# build/PocketNT-linux-x64.tar.gz. The programs are those of the Android app, which need nothing of Android.
+# Packs PocketNT for a computer with Linux (docs/linux.md): build/PocketNT-VERSION-linux-arm64.tar.gz, or with the argument x64
+# build/PocketNT-VERSION-linux-x64.tar.gz. The programs are those of the Android app, which need nothing of Android.
 # build_kernel.sh (CPU=x64 for that one), build_shell.sh, build_driver.sh and linux/build_desktop.sh come first. There is no Windows in it: each user gets that from Microsoft with setup.sh.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -11,7 +11,9 @@ case ${1:-arm64} in
 esac
 name=PocketNT-linux-$cpu
 out=build/$name
-rm -rf "$out" "$out.tar.gz"
+version=$(sed -nE 's/.*versionName="([^"]*)".*/\1/p' app/AndroidManifest.xml)
+archive=build/PocketNT-$version-linux-$cpu.tar.gz  # the folder in it has the same name in every version, so that a new one goes over it
+rm -rf "$out" "$archive"
 mkdir -p "$out/windows" "$out/windows32" "$out/licenses"
 cp $programs/pocketnt $programs/pntsetup linux/setup.sh LICENSE ADDITIONAL-TERMS.md "$out/"
 cp build/linux-$cpu/{pocketnt-desktop,pntgpu,pntvk} "$out/"
@@ -38,5 +40,5 @@ ndk="${ANDROID_NDK_HOME:-$(ls -d "$sdk"/ndk/* | sort -V | tail -1)}"
 chmod 755 "$out/pocketnt" "$out/pntsetup" "$out"/{pocketnt-desktop,pntgpu,pntvk} "$out/setup.sh"
 plain=()
 tar --version | grep -q bsdtar && plain=(--no-xattrs --no-mac-metadata)  # macOS: what other systems would complain about
-tar ${plain[@]+"${plain[@]}"} -czf "$out.tar.gz" -C build "$name"
-echo "[linux] $out.tar.gz"
+tar ${plain[@]+"${plain[@]}"} -czf "$archive" -C build "$name"
+echo "[linux] $archive"
