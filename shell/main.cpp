@@ -55,6 +55,9 @@ static constexpr WPARAM kIcons = 2;  // 1 is a wallpaper, which would need the d
 
 static Tray g_tray;
 
+// The desktop list's normal image list, kept across the shell losing it (labels only).
+static IUnknown *pictures = nullptr;
+
 // A new profile's folders get their desktop.ini, with the name in the language of Windows and the icon.
 static void set_up_folders() {
     HANDLE t = CreateThread(nullptr, 0, [](void *) -> DWORD {
@@ -173,6 +176,7 @@ static void put_back(HWND list) {
 }
 
 static constexpr UINT_PTR kPutBack = 0x504E55;
+static constexpr UINT_PTR kImageListCheck = 0x504E49;
 
 // Icons go where they are dragged, and are there again the next time. The whole drag happens within the message that the button is down. What is dropped on the
 // desktop itself the shell leaves where it was, so those that are selected are moved here; the list puts them on its grid.
@@ -189,7 +193,6 @@ static LRESULT CALLBACK dragging(HWND list, UINT msg, WPARAM wp, LPARAM lp, UINT
     }
     // On a tablet the desktop was seen with names alone: the list had lost its pictures. It gets those back that it had.
     if (msg == WM_PAINT) {
-        static IUnknown *pictures;
         auto *now = reinterpret_cast<IUnknown *>(DefSubclassProc(list, LVM_GETIMAGELIST, LVSIL_NORMAL, 0));
         if (now && now != pictures) {
             now->AddRef();
@@ -198,6 +201,17 @@ static LRESULT CALLBACK dragging(HWND list, UINT msg, WPARAM wp, LPARAM lp, UINT
         } else if (!now && pictures) {
             PostMessageW(list, LVM_SETIMAGELIST, LVSIL_NORMAL, reinterpret_cast<LPARAM>(pictures));
         }
+    }
+    if (msg == WM_TIMER && wp == kImageListCheck) {
+        auto *now = reinterpret_cast<IUnknown *>(DefSubclassProc(list, LVM_GETIMAGELIST, LVSIL_NORMAL, 0));
+        if (now && now != pictures) {
+            now->AddRef();
+            if (pictures) pictures->Release();
+            pictures = now;
+        } else if (!now && pictures) {
+            PostMessageW(list, LVM_SETIMAGELIST, LVSIL_NORMAL, reinterpret_cast<LPARAM>(pictures));
+        }
+        return 0;
     }
     if (msg != WM_LBUTTONDOWN) return DefSubclassProc(list, msg, wp, lp);
     const POINT from{static_cast<short>(LOWORD(lp)), static_cast<short>(HIWORD(lp))};
@@ -231,6 +245,15 @@ static void CALLBACK space_icons(HWND progman, UINT, UINT_PTR timer, DWORD) {
     KillTimer(progman, timer);
     SetWindowSubclass(list, dragging, 2, 0);
     SetTimer(list, kPutBack, 400, nullptr);
+    SetTimer(list, kImageListCheck, 500, nullptr);
+    {
+        auto *now = reinterpret_cast<IUnknown *>(DefSubclassProc(list, LVM_GETIMAGELIST, LVSIL_NORMAL, 0));
+        if (now) {
+            now->AddRef();
+            if (pictures) pictures->Release();
+            pictures = now;
+        }
+    }
     if (ui::px(96) == 96) return;
     SetWindowSubclass(list, spacing, 1, 0);
     SendMessageW(list, WM_SETTINGCHANGE, 0, 0);
@@ -297,7 +320,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
         PostMessageW(progman, kStartParts, kIcons, 0);
         ShowWindow(progman, SW_SHOW);
         PostMessageW(progman, kTaskbarReady, 0, 1);
-        SetTimer(progman, 0x504E54, 50, space_icons);
+        SetTimer(progman, 0x504E54, 25, space_icons);
     }
     set_up_folders();
     native::start();
