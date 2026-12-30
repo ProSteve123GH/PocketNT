@@ -766,6 +766,9 @@ bool take_input(Call& c, Queue& q, u64 hwnd, u32 lo, u32 hi, bool remove, Msg& m
         if (m.message >= 0x100 && m.message <= 0x101 && static_cast<u16>(m.wParam) == 0xE7 /*VK_PACKET*/) {
             q.packet = static_cast<char16_t>(m.wParam >> 16);  // for TranslateMessage; the program sees the key alone
             m.wParam = 0xE7;
+        } else if (m.message == 0x100 || m.message == 0x104) {
+            q.types[m.wParam & 0xFF] = static_cast<char16_t>(m.wParam >> 16);  // the same (key)
+            m.wParam &= 0xFFFF;
         }
         const bool key = m.message >= 0x100 && m.message <= 0x105 && !(m.message & 2);
         const bool mouse = in_range(m.message, m.message, 0x200, 0x20E) || in_range(m.message, m.message, 0xA0, 0xAD);

@@ -1,13 +1,13 @@
 # On a computer with Linux
 
-**This is a preview.** PocketNT runs programs of Windows on an ordinary Linux, on ARM64 and on x64, without a virtual machine and without root.
+**Beta, for version 0.5.0.** PocketNT runs programs of Windows on an ordinary Linux, on ARM64 and on x64, without a virtual machine and without root.
 There are two ways to use it, and both can use the same Windows:
 
 - [The desktop](#the-desktop) shows Windows in a window, with sound and the GPU.
 - [The command](#the-command) runs `cmd.exe`, PowerShell and other console programs in the terminal. What programs print and their exit codes are
   passed on, so scripts can use them.
 
-It is the kernel of the Android app. The archives, `PocketNT-linux-arm64.tar.gz` and `PocketNT-linux-x64.tar.gz`, are not among the downloads yet;
+It is the kernel of the Android app. The archives, `PocketNT-linux-arm64.tar.gz` and `PocketNT-linux-x64.tar.gz`, are not among the downloads before that version;
 [development.md](development.md) says how to build them.
 
 ## What you need
@@ -30,6 +30,8 @@ virtual machines there end as a whole, with all that runs in them. PocketNT repl
 code that a program makes or unpacks while it runs. None of what was tried does that.
 
 ## The desktop
+
+![The Windows desktop with File Explorer in a window on Ubuntu](../site/static/images/linux.jpg)
 
 Unpack the archive and start `pocketnt-desktop`. The first time it asks for the language of Windows and whether you accept Microsoft's terms, then
 downloads and installs Windows with Microsoft Edge.

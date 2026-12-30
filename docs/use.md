@@ -1,5 +1,8 @@
 # Use
 
+This page is about phones and tablets. The keys, the clipboard and the files on a computer are on the pages for [Linux](linux.md#the-desktop) and
+[the Mac](macos.md#the-app), both in beta.
+
 ## Touch
 
 | You do | Windows gets |

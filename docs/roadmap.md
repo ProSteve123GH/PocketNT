@@ -1,6 +1,7 @@
 # Roadmap
 
-The aim: run real Windows software on Android, more of it with each version, and run it well.
+The aim: run real Windows software on Android, more of it with each version, and run it well. Computers with Linux and Macs come second, with
+the same kernel; they are in beta.
 
 Two decisions stand:
 
@@ -246,7 +247,7 @@ Larger pieces, which would hold up the fixes:
 - Nitro PDF ([#248](https://github.com/everettjf/PocketNT/issues/248)), and the [verification of developers](https://developer.android.com/developer-verification), which Android will ask for everywhere in 2027.
 
 Without a version yet: touches that reach programs as touches ([#698](https://github.com/everettjf/PocketNT/issues/698)), and several desktops ([#696](https://github.com/everettjf/PocketNT/issues/696)). Resource Monitor ([#126](https://github.com/everettjf/PocketNT/issues/126)) needs the kernel's trace events, which PocketNT does not have. USB devices, a camera ([#282](https://github.com/everettjf/PocketNT/issues/282)) and the phone's SD card are asked for as well. PocketNT on
-Linux computers ([#247](https://github.com/everettjf/PocketNT/issues/247)) is planned for 0.5.0.
+Linux computers ([#247](https://github.com/everettjf/PocketNT/issues/247)) and Macs are the subject of 0.5.0, below.
 
 ## 0.3.0: Games (done)
 
@@ -313,11 +314,12 @@ out may not help there.
 
 **Done when** each point is fixed or has a reason in its issue, all tests pass on both phones, and an installation from nothing works.
 
-## 0.5.0: Computers
+## 0.5.0: Computers (beta)
 
 The same kernel on computers with Linux ([#247](https://github.com/everettjf/PocketNT/issues/247)) and on Macs with an Apple chip. The phone versions go on meanwhile.
 
-All of it is written and in the source; there are no downloads yet.
+All of it is written, tested and in the source; there are no downloads yet. Linux and the Mac stay in beta until more computers than ours have
+run it.
 
 - **The command line** for [Linux](linux.md), on ARM64 and x64, and for the [Mac](macos.md).
 - **The Windows desktop in a window** on both: a guided installation, input methods, the clipboard, full screen, sound. Windows' own programs and

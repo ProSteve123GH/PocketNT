@@ -322,12 +322,8 @@ app; Windows has to be installed in that one by hand, once.
 
 measures how fast programs are: the same work, built for ARM64, x64 and x86.
 
-All but `test_gpu.sh` run in the Android emulator too, on a Mac with an Apple chip, with an image of 4 KB pages. There are two limits:
-
-- PocketNT cannot use the emulator's GPU, so `gpu` and `graphics` fail. `sound` and `network` can fail for its clock and network.
-- Windows reads the processor's cycle counter (`mrs x, pmccntr_el0`), at which the emulator itself ends; phones report a fault
-  that the kernel answers. In a root only for the emulator, replace these instructions (`0xD53B9D00` with the
-  register in the low five bits) in all DLLs and programs by `mrs x, cntvct_el0` (`0xD53BE040`).
+Tests of the Android app and of the kernel on Android need a real phone. The emulator is not used: it has no GPU that PocketNT could draw with,
+and it ends when Windows reads the processor's cycle counter.
 
 Without a phone, `PNT_DIR=… ./scripts/test_local.sh` runs the guest tests on an ARM64 computer with Linux, but for those of the
 GPU, sound and the network. GitHub does that for every pull request via `dev.yml`, which builds the app and triggers the `*-test.yml`

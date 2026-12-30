@@ -3,6 +3,21 @@
 PocketNT is one program, `pocketnt`, that plays the part of the Windows kernel for the
 Windows code it loads. This page follows a program from start to its first window.
 
+![From top to bottom: unmodified programs; Windows' own DLLs; system calls, caught with seccomp; PocketNT with its kernel, drivers and shell; and below it Android, Linux (beta) or macOS (beta)](images/architecture.svg)
+
+Most of it is written for a phone. [On computers](#on-computers), which are in beta, the kernel is the same, and what lies below it is not:
+
+| | Android | Linux (beta) | macOS (beta) |
+| --- | --- | --- | --- |
+| Processor | ARM64 | ARM64, x64 | Apple chips |
+| Linux below the kernel | the phone's | the computer's | a small one that PocketNT brings, in a virtual machine |
+| x64 programs | Prism | on x64, the processor itself; on ARM64, Prism | Prism |
+| 32-bit programs | Prism | on x64, the processor itself; on ARM64, Prism | Prism |
+| GPU | the phone's Vulkan driver | the system's Vulkan driver | Metal, through MoltenVK |
+| Sound | AAudio | PipeWire, PulseAudio or ALSA | Core Audio |
+| Window | `app/` | `linux/desktop`, with SDL | `macos/app`, with AppKit |
+| Drive C: | files in the app's folder | files in a folder | a disk in one file |
+
 ## One Windows process, one host process
 
 Each Windows process is a Linux process running its own copy of `pocketnt`. Windows code

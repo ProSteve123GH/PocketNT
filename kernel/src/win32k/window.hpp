@@ -284,6 +284,7 @@ struct Queue {
     bool quit = false;
     char16_t accent = 0;  // a dead key that waits for its letter
     char16_t packet = 0;  // what the last VK_PACKET stands for
+    char16_t types[256] = {};  // what the last press of each key typed, 0: what the layout says
     i32 exit_code = 0;
     u32 wake = 0;  // QS_* bits not yet looked at
     u64 timers_seen = 0;  // when the program last looked; timers that ran out before are not news

@@ -358,7 +358,8 @@ void key(u8 vk, bool down, bool extended = false, char16_t types = 0, bool injec
     else if (ll_vk == 0x11) ll_vk = 0xA2;
     else if (ll_vk == 0x12) ll_vk = 0xA4;
     // Messages name Shift, Ctrl and Alt without the side, of which the extended bit and the scan code tell.
-    u8 legacy_vk = (vk >= 0xA0 && vk <= 0xA5) ? static_cast<u8>(0x10 + (vk - 0xA0) / 2) : vk;
+    // What the key types goes with it, as the same key may type something else before the program looks (take_input).
+    const u64 legacy_vk = ((vk >= 0xA0 && vk <= 0xA5) ? static_cast<u8>(0x10 + (vk - 0xA0) / 2) : vk) | (down ? u64(types) << 16 : 0);
     if (ll_owner) {
         Window* tgt = keyboard_target();
         LlKey lk;
@@ -774,7 +775,7 @@ NTSYS(NtUserTranslateMessage) {
     Queue& q = queue_of(w->tid);
     const u32 mods = key_modifiers(keys);
     Typed t = typed_by(vk, mods, keys[0x14] & 1);
-    if (const char16_t ch = input_state().types[vk & 0xFF]; ch && !(mods & 6)) t = {std::u16string(1, ch), false};
+    if (const char16_t ch = q.types[vk & 0xFF]; ch && !(mods & 6)) t = {std::u16string(1, ch), false};
     if (vk == 0xE7 && q.packet) t = {std::u16string(1, q.packet), false};
     if (t.text.empty()) return 0;
     const bool alt = msg == 0x104;
@@ -797,8 +798,10 @@ NTSYS(NtUserToUnicodeEx) {
     if (c.arg32(1) & 0x8000) return 0;  // the key goes up
     const u32 mods = key_modifiers(ks);
     Typed t = typed_by(vk, mods, ks[0x14] & 1);
-    if (const char16_t ch = input_state().types[vk & 0xFF]; ch && !(mods & 6) && (input_state().keys[vk & 0xFF] & 0x80)) t = {std::u16string(1, ch), false};
     Queue& q = queue_of(w32(c).tid);
+    const Input& in = input_state();
+    const char16_t ch = q.keys[vk & 0xFF] & 0x80 ? q.types[vk & 0xFF] : in.keys[vk & 0xFF] & 0x80 ? in.types[vk & 0xFF] : u'\0';
+    if (ch && !(mods & 6)) t = {std::u16string(1, ch), false};
     if (vk == 0xE7 && q.packet) t = {std::u16string(1, q.packet), false};
     if (t.text.empty()) return 0;
     if (q.accent) t = {with_accent(q.accent, t.text[0]), false};
