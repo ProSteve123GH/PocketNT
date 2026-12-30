@@ -45,8 +45,9 @@ adb push -q tests/guest/*.cmd tests/guest/*.vbs tests/guest/*.cs "$PNT_DIR/rootf
 adb shell "TZ=UTC touch -t 202601150000 $PNT_DIR/rootfs/t/_helper.cmd"
 # Programs in tests/guest/src are built with zig, which has the Windows headers and libraries.
 if command -v zig >/dev/null; then
-    [ "${NO_BUILD:-0}" = 1 ] || ./scripts/build_driver.sh >/dev/null
+    [ "${NO_BUILD:-0}" = 1 ] || { ./scripts/build_driver.sh && ./scripts/build_shell.sh; } >/dev/null
     [ -f build/guest/pntd3d.dll ] && adb push -q build/guest/pnt{d3d,audio,vk,gl,sxs,ui}{,64}.dll "$PNT_DIR/rootfs/Windows/System32/"
+    [ -f build/guest/pntshell.exe ] && adb push -q build/guest/pntshell.exe "$PNT_DIR/rootfs/Windows/System32/"
     if [ -n "${X86:-}" ]; then
         for d in d3d audio vk gl sxs ui; do adb push -q build/guest/pnt${d}32.dll "$PNT_DIR/rootfs/Windows/SysWOW64/pnt$d.dll"; done
     fi
@@ -119,6 +120,7 @@ if command -v zig >/dev/null; then
     guest servicedeps -ladvapi32 -lntdll
     guest servicelife -ladvapi32 -municode
     guest serviceclamp -ladvapi32
+    guest serviceorder -ladvapi32 -municode
     guest clients -lole32 -luser32 -luuid
     guest clientgone -lrpcrt4 -lntdll
     guest direct3d -ld3d12 -ld3d9 -ldxgi -ld3dcompiler_47 -luser32 -lgdi32
@@ -138,6 +140,7 @@ if command -v zig >/dev/null; then
     guest placement -luser32
     guest taskbar -luser32
     guest hung -luser32 -lshell32
+    guest iconplaces -luser32 -lshell32 -lole32 -luuid -ladvapi32
     guest awake -lpowrprof
     guest fibers
     guest stackroom -lntdll
@@ -155,8 +158,10 @@ if command -v zig >/dev/null; then
     guest limited -ladvapi32
     guest poweroff -lntdll  # ends the tests that start the desktop
     guest owners -ladvapi32
+    guest folders -lshell32 -lole32 -luuid
     guest contexts -luser32
     guest packet -luser32
+    guest typing -luser32
     guest scrolling -luser32
     guest repaint -luser32
     guest counters -lpdh -luser32
@@ -193,6 +198,7 @@ for n in "${names[@]}"; do
         [ -n "${OLD_CPU:-}" ] && env+=" POCKETNT_OLD_CPU=1"
         [ -n "${UNTRAPPED:-}" ] && env+=" POCKETNT_UNTRAPPED=1"
         [ "$n" = dpi ] && env+=" POCKETNT_DPI=192 POCKETNT_SCREEN_SIZE=2560x1600"
+
         [ "$n" = gamepad ] && env+=" POCKETNT_INPUT=$PNT_DIR/rootfs/t/pad.in" && adb shell ": > $PNT_DIR/rootfs/t/pad.in" </dev/null
         # In a time zone of its own, so that the time test does not depend on the phone's.
         # What the kernel logs of DLLs that something looked for in vain comes and goes, with the number of its process.
