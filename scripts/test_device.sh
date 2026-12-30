@@ -200,12 +200,12 @@ if command -v zig >/dev/null; then
     guest sound -lole32 -lwinmm -luser32 -lmf -lmfplat -lmfuuid -ldsound -ldxguid -luuid
     cpu=x86_64 dir=build/guest/x64 guest x64 -luser32 -fexceptions  # always for x64
     cpu=x86_64 dir=build/guest/x64 guest splitlock  # always for x64
-    for v in a:1:0x300000 b:2:64; do  # its two libraries
+    for v in a:1:0x300000 b:2:64; do  # its two libraries; not built again while another of these scripts reads them
         IFS=: read -r l value room <<<"$v"
-        built build/guest/x64/x64$l.dll zig cc -target x86_64-windows-gnu -O1 -s -w -shared -DVALUE=$value -DROOM=$room tests/guest/src/x64dll.c
+        [ tests/guest/src/x64dll.c -nt build/guest/x64/x64$l.dll ] && built build/guest/x64/x64$l.dll zig cc -target x86_64-windows-gnu -O1 -s -w -shared -DVALUE=$value -DROOM=$room tests/guest/src/x64dll.c
         adb push -q build/guest/x64/x64$l.dll "$PNT_DIR/rootfs/t/"
     done
-    built build/guest/msi86.dll zig cc -target x86-windows-gnu -O1 -s -w -shared tests/guest/src/msi86.c  # for msi
+    [ tests/guest/src/msi86.c -nt build/guest/msi86.dll ] && built build/guest/msi86.dll zig cc -target x86-windows-gnu -O1 -s -w -shared tests/guest/src/msi86.c  # for msi
     adb push -q build/guest/msi86.dll "$PNT_DIR/rootfs/t/"
 else
     echo "zig is not installed: the graphics and gpu tests use the programs that are on the device, if any"
