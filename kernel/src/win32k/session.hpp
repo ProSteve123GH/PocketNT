@@ -154,6 +154,7 @@ void want_workstation();
 void want_translations();
 bool has_translations();
 bool want_scheduler();  // whether it runs by now
+void want_service(const std::u16string& name);  // one that has a trigger (nt/triggers.cpp)
 void user_manager_starts();
 bool user_manager_ready();  // it does not start just now
 bool want_user_manager();   // whether it runs by now

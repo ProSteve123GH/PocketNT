@@ -1074,11 +1074,10 @@ static const std::unordered_set<std::u16string>& automatic_services() {
 }
 
 static const std::unordered_set<std::u16string>& disabled_services() {
-    // services.exe starts the first ones by itself, whatever the registry says about when. They look
-    // after packaged apps, devices and network adapters. The search index needs the first one.
+    // services.exe starts the first one by itself, whatever the registry says about when. It looks
+    // after network adapters. The search index needs packaged apps.
     // Delivery Optimization and Windows Update Medic cannot run here and stall delayed-autostart services.
-    static const std::unordered_set<std::u16string> disabled = {u"DEVICEINSTALL", u"NETSETUPSVC",
-                                                                u"WSEARCH", u"DOSVC", u"WAASMEDICSVC"};
+    static const std::unordered_set<std::u16string> disabled = {u"NETSETUPSVC", u"WSEARCH", u"DOSVC", u"WAASMEDICSVC"};
     return disabled;
 }
 
@@ -1141,8 +1140,9 @@ static void fix_service(RegNode& n) {
         auto* p = reinterpret_cast<const u8*>(more.data());
         v.data.insert(v.data.begin(), p, p + more.size() * 2);
     }
-    // Without its triggers a service no longer starts because of a device, a network, a policy...
-    erase_kids_named(n, u"TRIGGERINFO");
+    // Without its triggers a service no longer starts because of a device, a network, a policy... Those of the one that
+    // adds packages of drivers stay: it ends when it had nothing to do for some minutes, and starts again by them (nt/triggers.cpp).
+    if (upcase(n.name) != u"DEVICEINSTALL") erase_kids_named(n, u"TRIGGERINFO");
     u32 value;
     std::memcpy(&value, start->data.data(), 4);
     value = clamped_service_start(n, value);
