@@ -52,11 +52,11 @@ Build-time environment variables used by CI:
 
 Signing uses a shared PKCS12 keystore (RSA 4096, valid 100 years) from GitHub secrets `POCKETNT_KEYSTORE_B64`, `POCKETNT_KS_PASS`, `POCKETNT_KEYSTORE_ALIAS` (`pocketnt`), used for both release and dev builds. The APK is debug-signed (not release-signed like upstream).
 
-The app's display name is `PocketNT (Steve)` (`app/res/values/strings.xml`); the update checker points at the fork's releases (`Updates.java` `REPO = "ProSteve123GH/PocketNT"`).
+The app's display name is `PocketNT (Steve)` (`app/res/values/strings.xml`); the update checker points at the fork's releases (`Updates.java` `REPO = "ProSteve123GH/PocketNT"`). Installed APKs from the fork carry the `-Steve` suffix (`PocketNT-{version}-Steve.apk`) so they can be installed alongside upstream's app (package `com.pocketnt.app.steve`).
 
 Naming conventions:
 - Dev build run title: `PocketNT Dev APK • {branch} • {short_sha} • {build_number}`; artifact filename `PocketNT-Dev-{run_number}.apk`; artifact names `PocketNT-Dev-{run_number}` (APK) + `pnt-dev-build` (build artifacts, 7-day retention).
-- Release build run title: `PocketNT Release APK • {branch} • {short_sha} • {version}`; artifact filename `PocketNT-{version}.apk`; artifact name `PocketNT-{version}`.
+- Release build run title: `PocketNT Release APK • {branch} • {short_sha} • {version}`; artifact filename `PocketNT-{version}-Steve.apk`; artifact name `PocketNT-{version}`.
 - Test build run title: `Program Test ({arch}) • {branch} • {short_dev_sha}/{dev_run_number} • {program}` (arch = arm64 / x64 / x86 / x86/x64/arm64); artifact `test-logs-{arch}-{android}-{program}` (logs, screenshots, memory data, 7-day retention).
 - Test matrix: Android 16 (newer kernel), Android 13 (older kernel, `OLD_LINUX=1`), Android 10 (old kernel, `OLD_LINUX=1 OLD_CPU=1`).
 - Test harness: `scripts/ci_test.sh` (verbose logging, memory monitoring, structured summaries).

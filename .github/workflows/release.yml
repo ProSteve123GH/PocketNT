@@ -53,13 +53,13 @@ jobs:
         run: |
           VERSION="${{ inputs.tag }}"
           VERSION="${VERSION#v}"
-          cp build-apk/PocketNT.apk build-apk/PocketNT-${VERSION}.apk
+          cp build-apk/PocketNT.apk build-apk/PocketNT-${VERSION}-Steve.apk
           echo "version=${VERSION}" >> "$GITHUB_OUTPUT"
 
       - uses: actions/upload-artifact@v4
         with:
           name: PocketNT-${{ steps.rename.outputs.version }}
-          path: build-apk/PocketNT-${{ steps.rename.outputs.version }}.apk
+          path: build-apk/PocketNT-${{ steps.rename.outputs.version }}-Steve.apk
 
       - name: Write build summary
         run: |
@@ -77,7 +77,7 @@ jobs:
           | **App ID** | \`com.pocketnt.app.steve\` |
           | **App Name** | PocketNT (Steve) |
 
-          📦 **Artifact:** \`PocketNT-${VERSION}.apk\`
+          📦 **Artifact:** \`PocketNT-${VERSION}-Steve.apk\`
           EOF
 
       - name: Fetch upstream release body
@@ -92,7 +92,7 @@ jobs:
           VERSION="${{ steps.rename.outputs.version }}"
           TAG="${{ inputs.tag }}"
           REPO="${{ github.repository }}"
-          APK="build-apk/PocketNT-${VERSION}.apk"
+          APK="build-apk/PocketNT-${VERSION}-Steve.apk"
           if gh release view "$TAG" -R "$REPO" >/dev/null 2>&1; then
             gh release upload "$TAG" "$APK" --clobber -R "$REPO"
             gh release edit "$TAG" --title "PocketNT ${VERSION}" --notes-file /tmp/release-body.md -R "$REPO"

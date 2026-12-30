@@ -115,7 +115,7 @@ final class Updates {
      * downloads programs, looks to Google Play Protect like those that bring harmful ones.
      */
     private static void get(Activity a, String latest) {
-        Help.open(a, "https://github.com/" + REPO + "/releases/download/v" + latest + "/PocketNT-" + latest + ".apk");
+        Help.open(a, "https://github.com/" + REPO + "/releases/download/v" + latest + "/PocketNT-" + latest + "-Steve.apk");
     }
 
     private interface Answer {

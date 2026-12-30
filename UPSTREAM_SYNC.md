@@ -55,7 +55,7 @@ Exit 0 = success, exit 1 = conflict (needs code-worker resolution).
 
 ### 3. `scripts/build_release.py` — build APK and publish release
 
-Takes a tag as argument: `python3 scripts/build_release.py v0.2.10`. Triggers `release.yml` workflow on the fork with `-f tag={tag}`, polls for completion (45 min max), downloads the `PocketNT-{version}` artifact, renames to `PocketNT-{version}.apk`, creates a release with upstream's body and the `(UPSTR)` name suffix.
+Takes a tag as argument: `python3 scripts/build_release.py v0.2.10`. Triggers `release.yml` workflow on the fork with `-f tag={tag}`, polls for completion (45 min max), downloads the `PocketNT-{version}` artifact, renames to `PocketNT-{version}-Steve.apk`, creates a release with upstream's body and the `(UPSTR)` name suffix.
 
 ```
 python3 scripts/build_release.py v0.2.10
@@ -130,7 +130,7 @@ Working dir: /root/PocketNT. See UPSTREAM_SYNC.md for full instructions.
 Tasks (run in order — sync MUST complete before build):
 ${tasks.map((t, i) => `${i + 1}. ${t}`).join("\n")}
 
-Release naming: "PocketNT ${version} (UPSTR)", filename "PocketNT-${version}.apk", body 1:1 from upstream.
+Release naming: "PocketNT ${version} (UPSTR)", filename "PocketNT-${version}-Steve.apk", body 1:1 from upstream.
 If sync_fork.py exits 1 (conflict): dispatch a code-worker to resolve the merge.
   Fork-specific files to protect: Updates.java, strings.xml, scripts/*.py, .github/workflows/*.yml.
   After resolving, you run: git push origin main.
@@ -162,9 +162,11 @@ When `sync_fork.py` exits 1 (non-fast-forward / conflict):
 
 - Release **NAME**: `PocketNT {version} (UPSTR)` — e.g., `PocketNT 0.2.10 (UPSTR)`. The `(UPSTR)` suffix marks it as a build from upstream code.
 - Release **TAG**: same as upstream (e.g., `v0.2.10`).
-- Release **FILENAME**: `PocketNT-{version}.apk` — e.g., `PocketNT-0.2.10.apk`.
+- Release **FILENAME**: `PocketNT-{version}-Steve.apk` — e.g., `PocketNT-0.2.10-Steve.apk`.
 - Release **BODY**: 1:1 copy from upstream's release (fetched via `gh api`).
 - Version from tag: strip leading `v` → `v0.2.10` becomes `0.2.10`.
+
+The `-Steve` suffix distinguishes the fork's release APKs from upstream's identically versioned `PocketNT-{version}.apk`, so the two can be told apart and installed side by side. `Updates.java` downloads `PocketNT-{version}-Steve.apk` from the fork's releases.
 
 ## Version Number Rule (from AGENTS.md)
 
@@ -213,7 +215,7 @@ Used for BOTH release and dev builds (same key, not separate). The APK is debug-
 
 **Release build:**
 - Run title: `PocketNT Release APK • {branch} • {short_sha} • {version}`
-- Artifact filename: `PocketNT-{version}.apk`
+- Artifact filename: `PocketNT-{version}-Steve.apk`
 - Artifact name: `PocketNT-{version}`
 - Build summary: clean — version, tag, commit, build number, app ID, app name (no commit body)
 
@@ -229,7 +231,7 @@ Used for BOTH release and dev builds (same key, not separate). The APK is debug-
 - The repo has `.github/workflows/release.yml` which builds the APK (as artifact `PocketNT-{version}`) via `workflow_dispatch` with a `tag` input.
 - On the fork, workflows may need to be enabled first (GitHub disables workflows on forks by default). Check with `gh workflow list -R ProSteve123GH/PocketNT`. If empty, the first `gh workflow run` should register them.
 - The build takes ~30 minutes. `build_release.py` polls for completion (up to 45 min).
-- The built APK is DEBUG-signed (not release-signed like upstream's). The filename, release name, and release body are 1:1 with upstream, but the APK binary will differ.
+- The built APK is DEBUG-signed (not release-signed like upstream's). The release name and release body are 1:1 with upstream, but the APK filename now carries a `-Steve` suffix and the binary will differ.
 
 ## Duplicate Prompt Handling
 
