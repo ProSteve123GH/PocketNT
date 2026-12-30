@@ -234,7 +234,11 @@ public final class MainActivity extends PanelActivity {
     void onExternalOutputChanged(boolean active, String displayName, int w, int h) {
         main.post(() -> {
             if (isDestroyed() || panel == null) return;
-            updateExternalUi(active, displayName, w, h);
+            // In real mirror mode the phone keeps showing the desktop interactively instead of
+            // turning into a touchpad for the external display.
+            if (!(active && ExternalOutput.mode(this) == ExternalOutput.MODE_MIRROR)) {
+                updateExternalUi(active, displayName, w, h);
+            }
             matchExternalTile();
             if (!active) {
                 if (session.link() != null && session.link().frame() != null) {
@@ -444,7 +448,7 @@ public final class MainActivity extends PanelActivity {
         if (panel == null || !session.isDesktop(this)) return;  // the other one is seen, though this one stops
         if (session.running() && panel.getWidth() > 0 && panel.getHeight() > 0)
             session.displayDpi(configuredDpi());
-        if (session.external().isActive()) {
+        if (session.external().isActive() && ExternalOutput.mode(this) != ExternalOutput.MODE_MIRROR) {
             session.external().syncSize();
             return;
         }
@@ -965,6 +969,30 @@ public final class MainActivity extends PanelActivity {
         clearBox.setChecked(staysClear());
         root.addView(clearBox, tlp);
 
+        root.addView(caption(dlgCtx, R.string.display_external_mode), blp);
+        final RadioGroup externalModeGroup = new RadioGroup(dlgCtx);
+        String[] externalModeNames = {
+                getString(R.string.display_external_mode_off),
+                getString(R.string.display_external_mode_mirror),
+                getString(R.string.display_external_mode_extend)};
+        for (int i = 0; i < externalModeNames.length; i++) {
+            RadioButton b = new RadioButton(dlgCtx);
+            b.setId(i + 1);
+            b.setText(externalModeNames[i]);
+            if (i == 2) {
+                b.setEnabled(false);
+            }
+            externalModeGroup.addView(b);
+        }
+        externalModeGroup.check(ExternalOutput.mode(this) + 1);
+        root.addView(externalModeGroup);
+
+        TextView externalModeNote = new TextView(dlgCtx);
+        externalModeNote.setText(R.string.display_external_mode_about);
+        externalModeNote.setTextSize(TypedValue.COMPLEX_UNIT_SP, 12);
+        externalModeNote.setAlpha(0.75f);
+        root.addView(externalModeNote, nlp);
+
         CheckBox autoExternalBox = new CheckBox(dlgCtx);
         autoExternalBox.setText(R.string.display_external_auto);
         autoExternalBox.setChecked(ExternalOutput.isAutoEnabled(this));
@@ -1018,6 +1046,7 @@ public final class MainActivity extends PanelActivity {
                     boolean autoExt = autoExternalBox.isChecked();
                     ExternalOutput.setAutoEnabled(this, autoExt);
                     ExternalOutput.setFillEnabled(this, fillExternalBox.isChecked());
+                    ExternalOutput.setMode(this, externalModeGroup.getCheckedRadioButtonId() - 1);
                     Older.theme(MainActivity.this, mode);
                     if (panel != null) panel.setSmoothWhenZoomed(smooth);
                     if (panel != null) panel.setZoomable(savedZoom());

@@ -40,7 +40,8 @@ struct Shared {
     u64 desk_plain = 0;  // the same without composition, see show_composition
     u32 next_handle = 1;  // index 0 is never used: a null handle
     svector<u32> free_handles;
-    u64 monitor = 0;  // the one monitor's handle
+    u64 monitors[2] = {0, 0};  // monitor handles
+    u32 monitor_count = 0;
     Shared() {
         server_info = shm_alloc(srv::Size);
         disp_info = shm_alloc(kDispInfoSize);
@@ -150,19 +151,46 @@ std::vector<u64> handle_objects(u8 type) {
 u64 the_monitor() {
     UserGuard g;
     Shared& s = shared();
-    if (s.monitor) return s.monitor;
-    u64 m = shm_alloc(0x200);
-    s.monitor = handle_alloc(TYPE_MONITOR, m, 0);
-    *gp<u32>(m + 0x18) = 1;
-    for (u64 at : {m + 0x1c, m + 0x2c, s.disp_info + 0x18}) {
+    if (s.monitor_count) return s.monitors[0];
+    u64 m0 = shm_alloc(0x200);
+    s.monitors[0] = handle_alloc(TYPE_MONITOR, m0, 0);
+    u64 m1 = shm_alloc(0x200);
+    s.monitors[1] = handle_alloc(TYPE_MONITOR, m1, 0);
+    s.monitor_count = 2;
+    // link m0 -> m1
+    *gp<u64>(m0 + 0x10) = m1;
+    *gp<u64>(m1 + 0x10) = 0;
+    *gp<u32>(m0 + 0x18) = 1;  // primary
+    *gp<u32>(m1 + 0x18) = 0;  // secondary
+    for (u64 m : {m0, m1}) {
+        for (u64 at : {m + 0x1c, m + 0x2c}) {
+            gp<i32>(at)[0] = gp<i32>(at)[1] = 0;
+            gp<i32>(at)[2] = screen_w();
+            gp<i32>(at)[3] = screen_h();
+        }
+        *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = static_cast<u16>(system_dpi());
+    }
+    for (u64 at : {s.disp_info + 0x18}) {
         gp<i32>(at)[0] = gp<i32>(at)[1] = 0;
         gp<i32>(at)[2] = screen_w();
         gp<i32>(at)[3] = screen_h();
     }
-    *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = static_cast<u16>(system_dpi());
-    *gp<u32>(s.disp_info) = 1;
-    *gp<u64>(s.disp_info + 8) = *gp<u64>(s.disp_info + 0x10) = m;
-    return s.monitor;
+    *gp<u32>(s.disp_info) = 2;
+    *gp<u64>(s.disp_info + 8) = m0;   // primary
+    *gp<u64>(s.disp_info + 0x10) = m0; // first
+    return s.monitors[0];
+}
+
+u32 monitor_count() {
+    the_monitor();
+    return shared().monitor_count;
+}
+
+u64 monitor_at(u32 i) {
+    the_monitor();
+    Shared& s = shared();
+    if (i >= s.monitor_count) return 0;
+    return s.monitors[i];
 }
 
 void screen_in_monitor() {

@@ -53,6 +53,10 @@ import java.util.TreeMap;
 final class ExternalOutput {
     static final String PREF_EXTERNAL_AUTO = "external_auto";
     static final String PREF_EXTERNAL_FILL = "external_fill";
+    static final String PREF_EXTERNAL_MODE = "external_mode";
+    static final int MODE_OFF = 0;
+    static final int MODE_MIRROR = 1;
+    static final int MODE_EXTEND = 2;
     private static final int MAX_DIM = 3840;
     private static final int MIN_W = 320, MIN_H = 240;
 
@@ -144,6 +148,24 @@ final class ExternalOutput {
         ctx.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putBoolean(PREF_EXTERNAL_FILL, on).apply();
     }
 
+    static int mode(Context ctx) {
+        SharedPreferences prefs = ctx.getSharedPreferences("app", Context.MODE_PRIVATE);
+        int m = prefs.getInt(PREF_EXTERNAL_MODE, -1);
+        if (m == -1) {
+            m = isAutoEnabled(ctx) ? MODE_MIRROR : MODE_OFF;
+            prefs.edit().putInt(PREF_EXTERNAL_MODE, m).apply();
+        }
+        return m;
+    }
+
+    static void setMode(Context ctx, int mode) {
+        ctx.getSharedPreferences("app", Context.MODE_PRIVATE).edit().putInt(PREF_EXTERNAL_MODE, mode).apply();
+    }
+
+    static boolean isExtendSupported() {
+        return false;
+    }
+
     static Display[] externalDisplays(Context ctx) {
         DisplayManager dm = ctx.getSystemService(DisplayManager.class);
         if (dm == null) return new Display[0];
@@ -197,6 +219,8 @@ final class ExternalOutput {
 
     /** If auto-output is enabled and an external display is connected, project onto the first one. */
     void checkAutoConnect() {
+        if (mode(app) == MODE_OFF) return;
+        if (mode(app) == MODE_EXTEND) return;
         if (!isAutoEnabled(app) || isActive() || !session.running()) return;
         Display[] displays = externalDisplays(app);
         if (displays.length > 0) project(displays[0]);
@@ -206,6 +230,14 @@ final class ExternalOutput {
     void toggle(Activity activity) {
         if (isActive()) {
             bringBack();
+            return;
+        }
+        if (mode(app) == MODE_OFF) {
+            Toast.makeText(activity, R.string.display_external_mode_off_hint, Toast.LENGTH_SHORT).show();
+            return;
+        }
+        if (mode(app) == MODE_EXTEND) {
+            Toast.makeText(activity, R.string.display_external_mode_extend_unsupported, Toast.LENGTH_SHORT).show();
             return;
         }
         Display[] displays = externalDisplays(activity);
@@ -346,31 +378,14 @@ final class ExternalOutput {
     /** Computes desktop resolution for the external display and sends it to the kernel. */
     void syncSize() {
         if (!isActive()) return;
+        if (mode(app) != MODE_MIRROR) return;
         int w = view != null && view.getWidth() > 0 ? view.getWidth() : rawWidth;
         int h = view != null && view.getHeight() > 0 ? view.getHeight() : rawHeight;
         if (w <= 0 || h <= 0) return;
 
-        SharedPreferences prefs = app.getSharedPreferences("app", Context.MODE_PRIVATE);
-        int res = prefs.getInt(PanelActivity.PREF_RES_SCALE, 100);
-        int outW, outH;
-        if (res == 0) {
-            outW = Math.max(MIN_W, Math.min(MAX_DIM, prefs.getInt(PanelActivity.PREF_RES_W, 1280)));
-            outH = Math.max(MIN_H, Math.min(MAX_DIM, prefs.getInt(PanelActivity.PREF_RES_H, 720)));
-        } else {
-            if (res != 25 && res != 35 && res != 50 && res != 75 && res != 100) res = 100;
-            outW = Math.max(MIN_W, Math.min(MAX_DIM, Math.round(w * res / 100f)));
-            outH = Math.max(MIN_H, Math.min(MAX_DIM, Math.round(h * res / 100f)));
-            int shIdx = prefs.getInt(MainActivity.PREF_SHAPE, 0);
-            if (shIdx > 0 && shIdx < MainActivity.SHAPES.length) {
-                int[] sh = PanelActivity.shaped(outW, outH, MainActivity.SHAPES[shIdx][0], MainActivity.SHAPES[shIdx][1]);
-                outW = Math.max(MIN_W, Math.min(MAX_DIM, sh[0]));
-                outH = Math.max(MIN_H, Math.min(MAX_DIM, sh[1]));
-            }
-        }
-        boolean changed = outW != targetWidth || outH != targetHeight;
-        targetWidth = outW;
-        targetHeight = outH;
-        session.showDesktop(outW, outH, 0);
+        boolean changed = w != targetWidth || h != targetHeight;
+        targetWidth = w;
+        targetHeight = h;
         if (changed) notifyListener();
     }
 
@@ -381,6 +396,7 @@ final class ExternalOutput {
         v.setSmoothWhenZoomed(prefs.getBoolean(PanelActivity.PREF_SMOOTH_ZOOM, true));
         v.setPointerSize(prefs.getInt("pointer size", 100));
         v.setFillScreen(isFillEnabled(app));
+        v.setCover(mode(app) == MODE_MIRROR);
     }
 
     // ---- Frame, cursor and IME updates ----
@@ -533,6 +549,7 @@ final class ExternalOutput {
         private volatile Bitmap shown;
         private boolean smoothWhenZoomed = true;
         private boolean fillScreen;
+        private boolean cover;
         private int pointerSize = 100;
         private float wheelUp, wheelRight;
         private float movedX, movedY;
@@ -567,6 +584,12 @@ final class ExternalOutput {
             invalidate();
         }
 
+        void setCover(boolean c) {
+            if (cover == c) return;
+            cover = c;
+            invalidate();
+        }
+
         void show(Bitmap b) {
             shown = b;
             postInvalidateOnAnimation();
@@ -583,6 +606,14 @@ final class ExternalOutput {
                 boolean exactOneToOne = b.getWidth() == getWidth() && b.getHeight() == getHeight();
                 paint.setFilterBitmap(!exactOneToOne && smoothWhenZoomed);
                 return Math.min(getWidth() / (float) b.getWidth(), getHeight() / (float) b.getHeight());
+            }
+            if (cover) {
+                float scale = Math.max(getWidth() / (float) b.getWidth(), getHeight() / (float) b.getHeight());
+                float w = b.getWidth() * scale, h = b.getHeight() * scale;
+                float left = (getWidth() - w) / 2f, top = (getHeight() - h) / 2f;
+                dst.set(left, top, left + w, top + h);
+                paint.setFilterBitmap(true);
+                return scale;
             }
             float scale = Math.min(getWidth() / (float) b.getWidth(), getHeight() / (float) b.getHeight());
             float w = b.getWidth() * scale, h = b.getHeight() * scale;

@@ -167,6 +167,8 @@ u64 server_info();
 u64 desktop_info(bool composited = true);
 
 u64 the_monitor();  // HMONITOR
+u32 monitor_count();
+u64 monitor_at(u32 i);
 
 // ---- threads ------------------------------------------------------------------------------
 

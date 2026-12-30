@@ -835,19 +835,38 @@ NTSYS(NtUserChangeDisplaySettings) {
 
 // NtUserEnumDisplayMonitors(hdc, RECT*, callback, data)
 NTSYS(NtUserEnumDisplayMonitors) {
-    HeapBlock r(sizeof(Rect));
-    *gp<Rect>(r.p) = desktop()->rect();
-    if (c.arg(1) && intersect(*gp<Rect>(c.arg(1)), desktop()->rect()).empty()) return 1;
+    const u32 n = monitor_count();
     if (g_wow) {  // user32 calls it
-        struct {
-            u64 monitor, dc;
-            Rect rect;
-            u64 data, proc;
-        } in = {the_monitor(), c.arg(0), *gp<Rect>(r.p), c.arg(3), c.arg(2)};
-        std::vector<u8> out;
-        return nt_success(user_callback(c, CB_ClientMonitorEnumProc, &in, sizeof in, &out)) && out.size() >= 4 && *reinterpret_cast<u32*>(out.data());
+        for (u32 i = 0; i < n; ++i) {
+            u64 mon = monitor_at(i);
+            Rect mrect = *gp<Rect>(mon + 0x1c);
+            if (c.arg(1)) {
+                Rect clip = *gp<Rect>(c.arg(1));
+                if (intersect(clip, mrect).empty()) continue;
+            }
+            struct {
+                u64 monitor, dc;
+                Rect rect;
+                u64 data, proc;
+            } in = {mon, c.arg(0), mrect, c.arg(3), c.arg(2)};
+            std::vector<u8> out;
+            if (!(nt_success(user_callback(c, CB_ClientMonitorEnumProc, &in, sizeof in, &out)) && out.size() >= 4 && *reinterpret_cast<u32*>(out.data()))) return 0;
+        }
+        return 1;
     }
-    return guest_call(c, c.arg(2), {the_monitor(), c.arg(0), r.p, c.arg(3)});
+    HeapBlock r(sizeof(Rect));
+    for (u32 i = 0; i < n; ++i) {
+        u64 mon = monitor_at(i);
+        Rect mrect = *gp<Rect>(mon + 0x1c);
+        if (c.arg(1)) {
+            Rect clip = *gp<Rect>(c.arg(1));
+            if (intersect(clip, mrect).empty()) continue;
+        }
+        *gp<Rect>(r.p) = mrect;
+        u64 ret = guest_call(c, c.arg(2), {mon, c.arg(0), r.p, c.arg(3)});
+        if (!ret) return 0;
+    }
+    return 1;
 }
 
 NTSYS(NtUserGetDoubleClickTime) { return 500; }
