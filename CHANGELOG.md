@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.5.7 (not yet released)
+
+- **Text in Japanese, Chinese and Korean** is right in older programs that draw with ANSI calls, and their lists of fonts have the fonts of the language. By LuKazuu, [#1007](https://github.com/everettjf/PocketNT/pull/1007).
+- **UniGetUI and other programs with a see-through background** show what is in their windows, and stay dark when they are maximized or come back; programs made with .NET no longer end when a file is read to its end. By vthonte, [#993](https://github.com/everettjf/PocketNT/pull/993), [#994](https://github.com/everettjf/PocketNT/pull/994), [#995](https://github.com/everettjf/PocketNT/pull/995).
+
 ## 0.5.6
 
 - **On a Mac**, Windows is installed also when PocketNT is in *Applications*. The last step ended with "the drivers could not be added" ([#986](https://github.com/everettjf/PocketNT/issues/986)). Windows that is there already is not touched.
