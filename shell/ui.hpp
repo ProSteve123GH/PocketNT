@@ -1,5 +1,6 @@
 #pragma once
 #include "canvas.hpp"
+#include <string>
 
 // What the shell's windows share: colours, fonts, sizes, and words.
 namespace ui {

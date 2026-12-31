@@ -7,6 +7,7 @@
 #include "switcher.hpp"
 #include "texts.hpp"
 #include "tray.hpp"
+#include "quicksettings.hpp"
 #include "wallpaper.hpp"
 
 #include <objbase.h>
@@ -244,6 +245,7 @@ static void title_of(HWND w, wchar_t (&title)[128]) {
 
 // Once a second: draws again only if something looks different. Nothing else would let the phone rest.
 static void look_again() {
+    quicksettings::refresh();
     static std::wstring last;
     static int count;
     static std::vector<HICON> icons;
@@ -306,7 +308,16 @@ static void draw(HDC to) {
         c.symbol(0xE721, search, ui::kText, 16);
     }
 
-    c.symbol(0xE713, rect_of({Part::QuickSettings}), ui::kText, 16);
+    RECT qs = rect_of({Part::QuickSettings});
+    int qx = qs.left + px(6);
+    c.symbol(quicksettings::wifi_glyph(), {qx, qs.top, qx + px(22), qs.bottom}, ui::kText, 14); qx += px(26);
+    c.symbol(quicksettings::bt_glyph(), {qx, qs.top, qx + px(22), qs.bottom}, ui::kText, 14); qx += px(26);
+    c.symbol(quicksettings::battery_glyph(), {qx, qs.top, qx + px(22), qs.bottom}, ui::kText, 14);
+    if (quicksettings::battery_present()) {
+        wchar_t b[16];
+        wsprintfW(b, L"%d", quicksettings::battery_percent());
+        c.text(b, {qx + px(22), qs.top, qs.right - px(4), qs.bottom}, ui::kFaint, ui::font(10), DT_VCENTER | DT_SINGLELINE);
+    }
 
     for (int i = 0; i < static_cast<int>(g_buttons.size()); i++) {
         const Button &b = g_buttons[i];
@@ -519,8 +530,8 @@ static void click(Place p, POINT at) {
         case Part::Start: start::toggle(); break;
         case Part::Tasks: switcher::toggle(); break;
         case Part::Menu: ui::to_android(L"menu", L""); break;
-        case Part::Search: ui::to_android(L"menu", L""); break;
-        case Part::QuickSettings: ui::to_android(L"menu", L""); break;
+        case Part::Search: start::toggle(); break;
+        case Part::QuickSettings: quicksettings::toggle(); break;
         case Part::Desktop: show_desktop(); break;
         case Part::Clock: tray::toggle_list(); break;
         case Part::Overflow: {
@@ -725,6 +736,7 @@ static DWORD WINAPI run(void *) {
         g_tip = ui::popup(L"PntTip", DefWindowProcW, WS_EX_NOACTIVATE | WS_EX_TRANSPARENT);
         place();
         tray::init();
+        quicksettings::init();
         switcher::init();
         start::init();
         g_shell_hook = RegisterWindowMessageW(L"SHELLHOOK");
