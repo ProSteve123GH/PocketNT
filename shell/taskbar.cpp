@@ -81,7 +81,7 @@ static RECT rect_of(Place p) {
     const int n = static_cast<int>(g_buttons.size()), room = right - first - left_cluster - px(4), each = std::min(px(172), n ? room / n : room);
     if (g_middle) {
         const int wide = left_cluster + (n ? px(4) + n * each : 0);
-        first = std::max(first, std::min<int>((all.right + g_edge - wide) / 2, right - wide));
+        first = std::clamp((all.right + g_edge - wide) / 2, first, std::max(first, right - wide));
     }
     switch (p.part) {
         case Part::Start: return {first, 0, first + button, all.bottom};
@@ -316,8 +316,8 @@ static void draw(HDC to) {
     c.symbol(quicksettings::battery_glyph(), {qx, qs.top, qx + px(22), qs.bottom}, ui::kText, 14);
     if (quicksettings::battery_present()) {
         wchar_t b[16];
-        wsprintfW(b, L"%d", quicksettings::battery_percent());
-        c.text(b, {qx + px(22), qs.top, qs.right - px(4), qs.bottom}, ui::kFaint, ui::font(10), DT_VCENTER | DT_SINGLELINE);
+        wsprintfW(b, L"%d%%", quicksettings::battery_percent());
+        c.text(b, {qx + px(22), qs.top, qs.right - px(4), qs.bottom}, ui::kText, ui::font(13), DT_VCENTER | DT_SINGLELINE);
     }
 
     for (int i = 0; i < static_cast<int>(g_buttons.size()); i++) {
