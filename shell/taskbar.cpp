@@ -83,7 +83,7 @@ static RECT rect_of(Place p) {
     if (g_middle) {
         const int wide = left_cluster + (n ? px(4) + n * each : 0);
         // Center on the full bar, independent of the side margins (g_edge), so the cluster actually moves.
-        first = std::clamp((bar().right - wide) / 2, g_edge, std::max(g_edge, right - wide));
+        first = std::clamp<int>(static_cast<int>((bar().right - wide) / 2), g_edge, std::max(g_edge, right - wide));
     }
     switch (p.part) {
         case Part::Start: return {first, 0, first + button, all.bottom};
