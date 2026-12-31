@@ -41,7 +41,7 @@ static UINT g_shell_hook;
 static int g_edge;  // left free at both sides
 
 // What is where, from the left; the last ones from the right.
-enum class Part { None, Start, Tasks, Menu, Window, Overflow, Tray, Clock, Desktop };
+enum class Part { None, Start, Search, Tasks, Menu, Window, Overflow, Tray, Clock, QuickSettings, Desktop };
 struct Place {
     Part part = Part::None;
     int index = 0;
@@ -68,28 +68,34 @@ static void read_align() {
 
 static RECT rect_of(Place p) {
     RECT all = bar();
-    int button = px(46), end = px(10), clock = px(88), icon = px(30), tray = tray::on_bar() * icon;
+    int button = px(46), icon = px(30), tray = tray::on_bar() * icon;
+    const int screen = GetSystemMetrics(SM_CXSCREEN);
+    const int search = screen < 1400 ? button : px(200);
+    const int left_cluster = 3 * button + search;  // Start, Search, Tasks, Menu
     all.right -= g_edge;
     const int arrow = tray::count() > tray::on_bar() ? icon : 0;
-    int right = all.right - end - clock - tray - arrow - px(4), first = g_edge;
-    const int n = static_cast<int>(g_buttons.size()), room = right - first - 3 * button - px(4), each = std::min(px(172), n ? room / n : room);
+    const int qs = px(108), clock = px(96), desktop = px(8);
+    int right = all.right - desktop - clock - qs - tray - arrow - px(4), first = g_edge;
+    const int n = static_cast<int>(g_buttons.size()), room = right - first - left_cluster - px(4), each = std::min(px(172), n ? room / n : room);
     if (g_middle) {
-        const int wide = 3 * button + (n ? px(4) + n * each : 0);
+        const int wide = left_cluster + (n ? px(4) + n * each : 0);
         first = std::max(first, std::min<int>((all.right + g_edge - wide) / 2, right - wide));
     }
     switch (p.part) {
         case Part::Start: return {first, 0, first + button, all.bottom};
-        case Part::Tasks: return {first + button, 0, first + 2 * button, all.bottom};
-        case Part::Menu: return {first + 2 * button, 0, first + 3 * button, all.bottom};
-        case Part::Desktop: return {all.right - end, 0, all.right, all.bottom};
-        case Part::Clock: return {all.right - end - clock, 0, all.right - end, all.bottom};
-        case Part::Overflow: return {all.right - end - clock - tray - arrow, 0, all.right - end - clock - tray, all.bottom};
+        case Part::Search: return {first + button, 0, first + button + search, all.bottom};
+        case Part::Tasks: return {first + button + search, 0, first + button + search + button, all.bottom};
+        case Part::Menu: return {first + button + search + button, 0, first + left_cluster, all.bottom};
+        case Part::QuickSettings: return {all.right - desktop - clock - qs, 0, all.right - desktop - clock, all.bottom};
+        case Part::Clock: return {all.right - desktop - clock, 0, all.right - desktop, all.bottom};
+        case Part::Desktop: return {all.right - desktop, 0, all.right, all.bottom};
+        case Part::Overflow: return {all.right - desktop - clock - qs - tray - arrow, 0, all.right - desktop - clock - qs - tray, all.bottom};
         case Part::Tray: {
-            int x = all.right - end - clock - tray + p.index * icon;
+            int x = all.right - desktop - clock - qs - tray + p.index * icon;
             return {x, 0, x + icon, all.bottom};
         }
         case Part::Window: {
-            const int left = first + 3 * button + px(4);
+            const int left = first + left_cluster + px(4);
             return {left + p.index * each, 0, left + (p.index + 1) * each, all.bottom};
         }
         default: return {};
@@ -102,7 +108,7 @@ static Place place_at(int x) {
         RECT r = rect_of(p);
         return x >= r.left && x < r.right;
     };
-    for (Part p : {Part::Start, Part::Tasks, Part::Menu, Part::Desktop, Part::Clock, Part::Overflow})
+    for (Part p : {Part::Start, Part::Search, Part::Tasks, Part::Menu, Part::Desktop, Part::Clock, Part::Overflow, Part::QuickSettings})
         if (in({p})) return {p};
     for (int i = 0; i < tray::on_bar(); i++)
         if (in({Part::Tray, i})) return {Part::Tray, i};
@@ -291,6 +297,17 @@ static void draw(HDC to) {
     c.symbol(0xE7C4, rect_of({Part::Tasks}), ui::kText, 16);
     c.symbol(0xE700, rect_of({Part::Menu}), ui::kText, 16);
 
+    RECT search = rect_of({Part::Search});
+    if (GetSystemMetrics(SM_CXSCREEN) >= 1400) {
+        c.round({search.left + px(2), search.top + px(6), search.right - px(2), search.bottom - px(6)}, px(12), ui::kField);
+        c.symbol(0xE721, {search.left + px(4), search.top, search.left + px(32), search.bottom}, ui::kText, 14);
+        c.text(ui::word(ui::Word::SearchHint), {search.left + px(32), search.top, search.right - px(8), search.bottom}, ui::kText, ui::font(12));
+    } else {
+        c.symbol(0xE721, search, ui::kText, 16);
+    }
+
+    c.symbol(0xE713, rect_of({Part::QuickSettings}), ui::kText, 16);
+
     for (int i = 0; i < static_cast<int>(g_buttons.size()); i++) {
         const Button &b = g_buttons[i];
         RECT r = rect_of({Part::Window, i});
@@ -340,6 +357,8 @@ static void show_tip_here() {
         case Part::Start: lstrcpynW(text, ui::word(ui::Word::Start), 128); break;
         case Part::Tasks: lstrcpynW(text, ui::word(ui::Word::TaskView), 128); break;
         case Part::Menu: lstrcpynW(text, ui::word(ui::Word::AppMenu), 128); break;
+        case Part::Search: lstrcpynW(text, ui::word(ui::Word::SearchHint), 128); break;
+        case Part::QuickSettings: lstrcpynW(text, L"Quick settings", 128); break;
         case Part::Desktop: lstrcpynW(text, ui::word(ui::Word::ShowDesktop), 128); break;
         case Part::Window: title_of(g_buttons[g_hover.index].window, text); break;
         case Part::Overflow: lstrcpynW(text, ui::word(ui::Word::HiddenIcons), 128); break;
@@ -500,6 +519,8 @@ static void click(Place p, POINT at) {
         case Part::Start: start::toggle(); break;
         case Part::Tasks: switcher::toggle(); break;
         case Part::Menu: ui::to_android(L"menu", L""); break;
+        case Part::Search: ui::to_android(L"menu", L""); break;
+        case Part::QuickSettings: ui::to_android(L"menu", L""); break;
         case Part::Desktop: show_desktop(); break;
         case Part::Clock: tray::toggle_list(); break;
         case Part::Overflow: {
@@ -736,5 +757,9 @@ HWND window() { return g_window; }
 
 void set_desktop(HWND desktop) { g_desktop = desktop; }
 HWND desktop() { return g_desktop; }
+
+RECT quick_rect() { return on_screen({Part::QuickSettings}); }
+RECT clock_rect() { return on_screen({Part::Clock}); }
+void set_alignment(bool middle) { g_middle = middle; place(); changed(); }
 
 }

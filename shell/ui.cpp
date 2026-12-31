@@ -154,6 +154,25 @@ bool to_android(const wchar_t *verb, const wchar_t *what) {
     return ok;
 }
 
+bool query_android(const wchar_t *verb, const wchar_t *what, std::wstring &result) {
+    result.clear();
+    HANDLE h = CreateFileW(L"\\\\.\\PntAndroid", GENERIC_READ | GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr, OPEN_EXISTING, 0, nullptr);
+    if (h == INVALID_HANDLE_VALUE) return false;
+    std::wstring text = std::wstring(verb) + L"\t" + what;
+    char buffer[8192];
+    DWORD got = 0;
+    BOOL ok = DeviceIoControl(h, 0x222000, text.data(), static_cast<DWORD>(text.size() * sizeof(wchar_t)), buffer, sizeof buffer, &got, nullptr);
+    const DWORD why = GetLastError();
+    CloseHandle(h);
+    SetLastError(why);
+    if (!ok || got == 0) return false;
+    int n = MultiByteToWideChar(CP_UTF8, 0, buffer, static_cast<int>(got), nullptr, 0);
+    if (n <= 0) return false;
+    result.resize(n);
+    MultiByteToWideChar(CP_UTF8, 0, buffer, static_cast<int>(got), result.data(), n);
+    return true;
+}
+
 HWND popup(const wchar_t *name, WNDPROC proc, DWORD more_ex) {
     WNDCLASSEXW cls{};
     cls.cbSize = sizeof cls;
