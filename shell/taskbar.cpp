@@ -82,7 +82,7 @@ static RECT rect_of(Place p) {
     const int n = static_cast<int>(g_buttons.size()), room = right - first - left_cluster - px(4), each = std::min(px(172), n ? room / n : room);
     if (g_middle) {
         const int wide = left_cluster + (n ? px(4) + n * each : 0);
-        first = std::clamp((all.right + g_edge - wide) / 2, first, std::max(first, right - wide));
+        first = std::clamp(static_cast<int>((all.right + g_edge - wide) / 2), first, std::max(first, right - wide));
     }
     switch (p.part) {
         case Part::Start: return {first, 0, first + button, all.bottom};
