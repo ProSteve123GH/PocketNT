@@ -1,6 +1,6 @@
 # Changelog
 
-## 0.5.1 (not yet released)
+## 0.5.1
 
 **Files and network**
 
