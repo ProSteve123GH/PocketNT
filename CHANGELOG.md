@@ -4,7 +4,7 @@
 
 - **Text in Japanese, Chinese and Korean** is right in older programs that draw with ANSI calls, and their lists of fonts have the fonts of the language. By LuKazuu, [#1007](https://github.com/everettjf/PocketNT/pull/1007).
 - **Sound comes sooner**, about 30 ms after the program instead of 90, without clicks when it starts, stops or changes its volume. Programs can also record what the speaker plays. By s32323, [#1015](https://github.com/everettjf/PocketNT/pull/1015).
-- **OpenSSH for Windows** connects; it ended with "Unexpected IO state". By MosheL, [#1018](https://github.com/everettjf/PocketNT/pull/1018).
+- **OpenSSH for Windows** connects; it ended with "Unexpected IO state". It is in *Get programs* now, and it accepts its own settings in the user's folder, because the files there belong to the user and no longer to everyone. By MosheL, [#1018](https://github.com/everettjf/PocketNT/pull/1018), [#1020](https://github.com/everettjf/PocketNT/pull/1020), [#1026](https://github.com/everettjf/PocketNT/pull/1026).
 - **UniGetUI and other programs with a see-through background** show what is in their windows, and stay dark when they are maximized or come back; programs made with .NET no longer end when a file is read to its end. By vthonte, [#993](https://github.com/everettjf/PocketNT/pull/993), [#994](https://github.com/everettjf/PocketNT/pull/994), [#995](https://github.com/everettjf/PocketNT/pull/995).
 
 ## 0.5.6

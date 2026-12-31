@@ -272,6 +272,7 @@ those tests. Most are scripts. The programs among them are in `tests/guest/src`:
 | `video` | A Direct3D device for video, and what 11.1 added: part of a view cleared, constants from an offset |
 | `textscale` | Text under a world transform that enlarges, as Qt draws it |
 | `owners` | Whose the folders of Windows are, and what users may do there |
+| `useracl` | A file a program creates in the user's own folder: its owner and DACL are the user, SYSTEM and Administrators, and no one else |
 | `folders` | The folders every Windows has are there: the common files, the public ones, the user's |
 | `records` | OLE DB and ADO are there: a table in memory gets three records and sorts them |
 | `packet` | Characters that no key stands for |

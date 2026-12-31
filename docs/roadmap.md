@@ -301,7 +301,7 @@ Icons that were blank ([#895](https://github.com/everettjf/PocketNT/issues/895))
 
 - Windows is not installed on a Mac with an M1 ([#917](https://github.com/everettjf/PocketNT/issues/917)): it works here, also with as little memory. Setup now keeps a log, for which this waits.
 
-## 0.5.6: Repairs for the Mac and LibreOffice, and sound
+## 0.5.6: Repairs for the Mac and LibreOffice, and sound (done)
 
 Again something could not wait: on a Mac, Windows was not installed when the app was where apps usually are ([#986](https://github.com/everettjf/PocketNT/issues/986)), and LibreOffice's windows stayed empty in dark colors ([#982](https://github.com/everettjf/PocketNT/issues/982)). The rest of the plan moves on by one version.
 
@@ -313,8 +313,18 @@ Again something could not wait: on a Mac, Windows was not installed when the app
 - Pictures that stay on the GPU ([#881](https://github.com/everettjf/PocketNT/pull/881), [#890](https://github.com/everettjf/PocketNT/pull/890)), and textures as ASTC where they are faster ([#807](https://github.com/everettjf/PocketNT/pull/807)).
 - Vulkan for Windows programs, complete enough to be on: [#717](https://github.com/everettjf/PocketNT/issues/717), Blender and others wait for it.
 - Old games that end while they look at the graphics card ([#879](https://github.com/everettjf/PocketNT/issues/879)), and Cloud Genshin, whose test of video decoding fails ([#707](https://github.com/everettjf/PocketNT/issues/707)).
-- **First, what 0.5.x made worse or left half done:** the gamepad on the screen, which does nothing in some games ([#971](https://github.com/everettjf/PocketNT/issues/971)); sound that comes later since 0.5.1 ([#970](https://github.com/everettjf/PocketNT/issues/970)) and still clicks ([#841](https://github.com/everettjf/PocketNT/issues/841)); and .NET
-  programs whose window paints only where something moves ([#897](https://github.com/everettjf/PocketNT/issues/897), [#417](https://github.com/everettjf/PocketNT/issues/417)).
+- **First, what has a known cause or was left half done:**
+  - The gamepad on the screen does nothing in Eterspire, which asks for it in ways that are not answered ([#971](https://github.com/everettjf/PocketNT/issues/971), [#1017](https://github.com/everettjf/PocketNT/issues/1017)).
+  - A named pipe forgets who may use it, so careful programs do not trust their own service ([#1028](https://github.com/everettjf/PocketNT/issues/1028)).
+  - The menu bar stays white in programs with a dark mode, because they are not asked to draw it ([#1045](https://github.com/everettjf/PocketNT/issues/1045)).
+  - Firefox draws WebGL without the GPU, unlike Edge and Chrome ([#1034](https://github.com/everettjf/PocketNT/issues/1034)).
+  - A tap beside Start does not close it in the first minute ([#1016](https://github.com/everettjf/PocketNT/issues/1016)).
+  - Edge and Chrome end on newer Huawei phones, always at the same place ([#991](https://github.com/everettjf/PocketNT/issues/991)).
+  - .NET programs whose window paints only where something moves ([#897](https://github.com/everettjf/PocketNT/issues/897), [#417](https://github.com/everettjf/PocketNT/issues/417)).
+  - A program must not end the whole session ([#1039](https://github.com/everettjf/PocketNT/issues/1039)).
+  - On Linux the menu does not open for a user with KDE ([#1042](https://github.com/everettjf/PocketNT/issues/1042)).
+- Speed where the processor hardly works and the pictures are still slow, as in Trials Evolution ([#1036](https://github.com/everettjf/PocketNT/issues/1036)).
+- Layouts of the gamepad and the keys on the screen that can be saved and chosen ([#1010](https://github.com/everettjf/PocketNT/issues/1010)).
 - A game that makes a whole phone with Adreno stand still ([#966](https://github.com/everettjf/PocketNT/issues/966)), and games that ask how much memory the graphics card has ([#827](https://github.com/everettjf/PocketNT/issues/827)). Games in full screen let Task Manager in front ([#964](https://github.com/everettjf/PocketNT/issues/964)).
 - A counter of frames ([#738](https://github.com/everettjf/PocketNT/issues/738)), and faster Direct3D 9.
 - Most reports of this kind come from Adreno, and there is no such phone here to test on. That decides how far this version gets.

@@ -215,6 +215,7 @@ if command -v zig >/dev/null; then
     guest limited -ladvapi32
     guest poweroff -lntdll  # ends the tests that start the desktop
     guest owners -ladvapi32
+    guest useracl -ladvapi32
     guest family -luser32
     guest todesktop -luser32
     guest reframe -luser32 -lgdi32
