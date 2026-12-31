@@ -66,7 +66,7 @@ bool in_the_middle() { return g_middle; }
 
 static void read_align() {
     DWORD v = 0, size = sizeof v;
-    g_middle = !RegGetValueW(HKEY_CURRENT_USER, kAdvanced, kAlign, RRF_RT_REG_DWORD, nullptr, &v, &size) && v == 1;
+    g_middle = RegGetValueW(HKEY_CURRENT_USER, kAdvanced, kAlign, RRF_RT_REG_DWORD, nullptr, &v, &size) == ERROR_SUCCESS && size == sizeof v && v == 1;
 }
 
 static RECT rect_of(Place p) {
@@ -77,12 +77,13 @@ static RECT rect_of(Place p) {
     const int left_cluster = 3 * button + search;  // Start, Search, Tasks, Menu
     all.right -= g_edge;
     const int arrow = tray::count() > tray::on_bar() ? icon : 0;
-    const int qs = px(108), clock = px(96), desktop = px(8);
+    const int qs = px(156), clock = px(96), desktop = px(8);
     int right = all.right - desktop - clock - qs - tray - arrow - px(4), first = g_edge;
     const int n = static_cast<int>(g_buttons.size()), room = right - first - left_cluster - px(4), each = std::min(px(172), n ? room / n : room);
     if (g_middle) {
         const int wide = left_cluster + (n ? px(4) + n * each : 0);
-        first = std::clamp(static_cast<int>((all.right + g_edge - wide) / 2), first, std::max(first, right - wide));
+        // Center on the full bar, independent of the side margins (g_edge), so the cluster actually moves.
+        first = std::clamp((bar().right - wide) / 2, g_edge, std::max(g_edge, right - wide));
     }
     switch (p.part) {
         case Part::Start: return {first, 0, first + button, all.bottom};
@@ -286,9 +287,9 @@ static void draw(HDC to) {
     c.fill(all, ui::kBar);
     c.fill({0, 0, all.right, 1}, ui::kBorder);
     auto back = [&](const RECT &r, COLORREF color) {
-        c.round({r.left + px(2), r.top + px(3), r.right - px(2), r.bottom - px(3)}, px(4), color);
+        c.round({r.left + px(2), r.top + px(3), r.right - px(2), r.bottom - px(3)}, px(6), color);
     };
-    if (g_hover.part != Part::None && g_hover.part != Part::Desktop && g_hover.part != Part::Window) back(rect_of(g_hover), ui::kHover);
+    if (g_hover.part != Part::None && g_hover.part != Part::Desktop && g_hover.part != Part::Window && g_hover.part != Part::QuickSettings) back(rect_of(g_hover), ui::kHover);
 
     RECT start = rect_of({Part::Start});
     if (start::shown()) back(start, ui::kActive);
@@ -792,7 +793,7 @@ void set_alignment(bool middle) {
     const DWORD v = middle ? 1 : 0;
     RegSetKeyValueW(HKEY_CURRENT_USER, kAdvanced, kAlign, REG_DWORD, &v, sizeof v);
     g_middle = middle;
-    if (g_window) { place(); changed(); tell_reach(); }
+    if (g_window) { read_align(); place(); changed(); tell_reach(); }
     if (HWND bar = FindWindowW(L"Shell_TrayWnd", nullptr)) PostMessageW(bar, g_align_message ? g_align_message : RegisterWindowMessageW(L"PntTaskbarAlign"), 0, 0);
 }
 
