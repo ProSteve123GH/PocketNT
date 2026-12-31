@@ -306,6 +306,9 @@ Icons that were blank ([#895](https://github.com/everettjf/PocketNT/issues/895))
 - Pictures that stay on the GPU ([#881](https://github.com/everettjf/PocketNT/pull/881), [#890](https://github.com/everettjf/PocketNT/pull/890)), and textures as ASTC where they are faster ([#807](https://github.com/everettjf/PocketNT/pull/807)).
 - Vulkan for Windows programs, complete enough to be on: [#717](https://github.com/everettjf/PocketNT/issues/717), Blender and others wait for it.
 - Old games that end while they look at the graphics card ([#879](https://github.com/everettjf/PocketNT/issues/879)), and Cloud Genshin, whose test of video decoding fails ([#707](https://github.com/everettjf/PocketNT/issues/707)).
+- **First, what 0.5.x made worse or left half done:** the gamepad on the screen, which does nothing in some games ([#971](https://github.com/everettjf/PocketNT/issues/971)); sound that comes later since 0.5.1 ([#970](https://github.com/everettjf/PocketNT/issues/970)) and still clicks ([#841](https://github.com/everettjf/PocketNT/issues/841)); and .NET
+  programs whose window paints only where something moves ([#897](https://github.com/everettjf/PocketNT/issues/897), [#417](https://github.com/everettjf/PocketNT/issues/417)).
+- A game that makes a whole phone with Adreno stand still ([#966](https://github.com/everettjf/PocketNT/issues/966)), and games that ask how much memory the graphics card has ([#827](https://github.com/everettjf/PocketNT/issues/827)). Games in full screen let Task Manager in front ([#964](https://github.com/everettjf/PocketNT/issues/964)).
 - A counter of frames ([#738](https://github.com/everettjf/PocketNT/issues/738)), and faster Direct3D 9.
 - Most reports of this kind come from Adreno, and there is no such phone here to test on. That decides how far this version gets.
 
@@ -320,9 +323,11 @@ different from Windows ([#613](https://github.com/everettjf/PocketNT/issues/613)
 
 - USB drives and the SD card as drive letters, through the folders Android gives ([#453](https://github.com/everettjf/PocketNT/issues/453), [#795](https://github.com/everettjf/PocketNT/issues/795)). CD and DVD drives that come and go ([#124](https://github.com/everettjf/PocketNT/issues/124)).
 - Touches that reach programs as touches ([#698](https://github.com/everettjf/PocketNT/issues/698)).
+- **The camera** ([#282](https://github.com/everettjf/PocketNT/issues/282), [#965](https://github.com/everettjf/PocketNT/pull/965)) and **network drives** ([#446](https://github.com/everettjf/PocketNT/issues/446), [#929](https://github.com/everettjf/PocketNT/pull/929)): both have come as pull requests, and are reviewed for this version.
+- The battery in the taskbar ([#968](https://github.com/everettjf/PocketNT/issues/968)), and the row of keys of an external keyboard, which covers the taskbar ([#678](https://github.com/everettjf/PocketNT/issues/678)).
 - Then other USB devices ([#453](https://github.com/everettjf/PocketNT/issues/453), [#506](https://github.com/everettjf/PocketNT/issues/506)) and MIDI ([#379](https://github.com/everettjf/PocketNT/issues/379)).
 
-**Without a version yet,** though people ask for them: Direct3D 12 ([#235](https://github.com/everettjf/PocketNT/issues/235), [#455](https://github.com/everettjf/PocketNT/issues/455)), OpenGL 4.3 ([#713](https://github.com/everettjf/PocketNT/issues/713)), the camera ([#282](https://github.com/everettjf/PocketNT/issues/282)), network drives ([#446](https://github.com/everettjf/PocketNT/issues/446)), several
+**Without a version yet,** though people ask for them: Direct3D 12 ([#235](https://github.com/everettjf/PocketNT/issues/235), [#455](https://github.com/everettjf/PocketNT/issues/455)), OpenGL 4.3 ([#713](https://github.com/everettjf/PocketNT/issues/713)), printing ([#969](https://github.com/everettjf/PocketNT/issues/969)), several
 desktops ([#696](https://github.com/everettjf/PocketNT/issues/696)), programs in windows of their own on Linux ([#859](https://github.com/everettjf/PocketNT/issues/859)), and virtual network adapters for VPN programs ([#892](https://github.com/everettjf/PocketNT/issues/892)).
 
 **Waiting for a log:** reports that cannot be followed without one are closed with the label [needs info](https://github.com/everettjf/PocketNT/issues?q=is%3Aissue+label%3A%22needs+info%22+is%3Aclosed),

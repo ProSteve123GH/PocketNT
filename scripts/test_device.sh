@@ -102,6 +102,7 @@ if command -v zig >/dev/null; then
     guest messagepos -luser32
     guest automation -lole32 -loleaut32 -luser32
     guest msgwait -luser32
+    guest signals -luser32
     guest threads -lgdi32 -luser32
     guest newapc
     guest killed
@@ -194,6 +195,7 @@ if command -v zig >/dev/null; then
     guest clrhost
     guest connections -lws2_32 -lmswsock -liphlpapi -lsetupapi -lcfgmgr32
     guest datagrams -lws2_32
+    guest refused -lws2_32
     guest networks -lws2_32 -liphlpapi
     guest devices -lsetupapi -lcfgmgr32 -ladvapi32 -luser32
     guest consoleio
@@ -214,6 +216,7 @@ if command -v zig >/dev/null; then
     guest poweroff -lntdll  # ends the tests that start the desktop
     guest owners -ladvapi32
     guest family -luser32
+    guest todesktop -luser32
     guest layers -luser32 -lgdi32
     guest menuvisuals -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32
     guest folders -lshell32 -lole32 -luuid
@@ -248,6 +251,7 @@ if command -v zig >/dev/null; then
     guest shortdib -lgdi32 -luser32
     cpu=x86_64 dir=build/guest/x64 guest x64 -lole32 -lopengl32 -lgdi32 -luser32 -fexceptions  # always for x64
     cpu=x86_64 dir=build/guest/x64 guest splitlock  # always for x64
+    cpu=x86_64 dir=build/guest/x64 guest readback  # always for x64
     for v in a:1:0x300000 b:2:64; do  # its two libraries; not built again while another of these scripts reads them
         IFS=: read -r l value room <<<"$v"
         [ tests/guest/src/x64dll.c -nt build/guest/x64/x64$l.dll ] && built build/guest/x64/x64$l.dll zig cc -target x86_64-windows-gnu -O1 -s -w -shared -DVALUE=$value -DROOM=$room tests/guest/src/x64dll.c

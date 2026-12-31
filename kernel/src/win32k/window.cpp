@@ -484,6 +484,13 @@ static bool depends_on(Window* w, Window* o) {
     return false;
 }
 
+// The last of the topmost windows, such as the taskbar, which are in front of all others; null if there is none.
+static Window* last_topmost() {
+    Window* last = nullptr;
+    for (Window* k = desktop()->first_child(); k && (k->exstyle() & WS_EX_TOPMOST); k = k->next()) last = k;
+    return last;
+}
+
 void raise_window(Window* w) {
     Window* d = desktop();
     if (!w || w->parent() != d) return;
@@ -501,8 +508,7 @@ void raise_window(Window* w) {
         damage(k);
         unlink(k);
     }
-    Window *top_after = nullptr, *after = nullptr;
-    for (Window* k = d->first_child(); k && (k->exstyle() & WS_EX_TOPMOST); k = k->next()) after = k;
+    Window *top_after = nullptr, *after = last_topmost();
     for (Window* k : first) {
         if (k->exstyle() & WS_EX_TOPMOST) {
             bool was_last = after == top_after;
@@ -1437,7 +1443,7 @@ static u64 set_parent(Call& c, Window* w, Window* p) {
     if (really_visible(w)) uncover(w, w->rect());
     Rect r = to_parent(w, w->rect());
     unlink(w);
-    link(w, p, nullptr);
+    link(w, p, p == desktop() && !(w->exstyle() & WS_EX_TOPMOST) ? last_topmost() : nullptr);
     if (w->surf) {
         shm_free(reinterpret_cast<u64>(w->surf));
         w->surf = nullptr;

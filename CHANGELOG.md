@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.6 (in work)
+
+- **Programs from Start see a changed PATH** without a restart of Windows. By asidko, [#945](https://github.com/everettjf/PocketNT/pull/945).
+- **Excel, maximized**, leaves no white strip over the taskbar. By asidko, [#955](https://github.com/everettjf/PocketNT/pull/955).
+- **UDP**: a datagram that nobody took is told to the next receive, as on Windows, and no longer makes the next send fail. By BIANper, [#961](https://github.com/everettjf/PocketNT/pull/961).
+- **Signals between threads** cost less in programs with many threads. By BIANper, [#962](https://github.com/everettjf/PocketNT/pull/962).
+- **x64 and 32-bit programs** are faster on some large cores of Arm's, such as the C1-Ultra: up to half as fast again where they sort. By BIANper, [#963](https://github.com/everettjf/PocketNT/pull/963).
+
 ## 0.5.5
 
 **Repairs that could not wait**
