@@ -81,10 +81,16 @@ done
 [ -n "$image" ] || [ $update = 1 ] || command -v curl >/dev/null || fail "curl is not installed."
 [ -f "$here/$needs" ] || fail "$needs is not beside this script: unpack the whole archive."
 
-# windows/ goes into the Windows of a disk, and windows32/ into its part for 32-bit programs, which its Linux does.
+# windows/ goes into the Windows of a disk, and windows32/ into its part for 32-bit programs, which its Linux does. That sees
+# only some folders of the Mac, and not /Applications, where the app usually is. So they are laid beside the disk first.
 drivers_to() {
-    "$here/pocketnt" --disk "$1" --linux /init copy "$here/windows" /data/rootfs/Windows/System32 &&
-        "$here/pocketnt" --disk "$1" --linux /init copy "$here/windows32" /data/rootfs/Windows/SysWOW64 && "$here/pocketnt" --disk "$1" --stop
+    beside=$(mktemp -d "$(cd "$(dirname "$1")" && pwd)/drivers.XXXXXX") || return 1
+    cp -R "$here/windows" "$here/windows32" "$beside/" &&
+        "$here/pocketnt" --disk "$1" --linux /init copy "$beside/windows" /data/rootfs/Windows/System32 &&
+        "$here/pocketnt" --disk "$1" --linux /init copy "$beside/windows32" /data/rootfs/Windows/SysWOW64 && "$here/pocketnt" --disk "$1" --stop
+    copied=$?
+    rm -rf "$beside"
+    return $copied
 }
 drivers_into() {  # Windows, and the name it has or gets: the window's program looks there for whether they are those of this archive
     cp "$here"/windows/* "$1/Windows/System32/"

@@ -217,6 +217,7 @@ if command -v zig >/dev/null; then
     guest owners -ladvapi32
     guest family -luser32
     guest todesktop -luser32
+    guest reframe -luser32 -lgdi32
     guest layers -luser32 -lgdi32
     guest menuvisuals -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32
     guest folders -lshell32 -lole32 -luuid
@@ -244,11 +245,13 @@ if command -v zig >/dev/null; then
     guest textures -ld3d11 -ldxgi -ldxguid
     guest rows -ld3d11
     guest sound -lole32 -lwinmm -luser32 -lmf -lmfplat -lmfuuid -ldsound -ldxguid -luuid
+    guest wavenames -lole32 -lwinmm
     guest speech -lole32 -luuid
     guest fixeddll
     guest nesting -luser32
     guest stackend -fms-extensions -Wno-infinite-recursion
     guest shortdib -lgdi32 -luser32
+    guest resample
     cpu=x86_64 dir=build/guest/x64 guest x64 -lole32 -lopengl32 -lgdi32 -luser32 -fexceptions  # always for x64
     cpu=x86_64 dir=build/guest/x64 guest splitlock  # always for x64
     cpu=x86_64 dir=build/guest/x64 guest readback  # always for x64

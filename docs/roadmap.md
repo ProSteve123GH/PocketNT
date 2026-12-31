@@ -301,7 +301,14 @@ Icons that were blank ([#895](https://github.com/everettjf/PocketNT/issues/895))
 
 - Windows is not installed on a Mac with an M1 ([#917](https://github.com/everettjf/PocketNT/issues/917)): it works here, also with as little memory. Setup now keeps a log, for which this waits.
 
-## 0.5.6: Graphics and games
+## 0.5.6: Repairs for the Mac and LibreOffice, and sound
+
+Again something could not wait: on a Mac, Windows was not installed when the app was where apps usually are ([#986](https://github.com/everettjf/PocketNT/issues/986)), and LibreOffice's windows stayed empty in dark colors ([#982](https://github.com/everettjf/PocketNT/issues/982)). The rest of the plan moves on by one version.
+
+- Both of these, and a setup that does not end where there is a file *PocketNT* among the phone's downloads ([#990](https://github.com/everettjf/PocketNT/issues/990), [#954](https://github.com/everettjf/PocketNT/issues/954)).
+- Nine pull requests that were ready, three of them about sound: [#976](https://github.com/everettjf/PocketNT/pull/976), [#977](https://github.com/everettjf/PocketNT/pull/977), [#978](https://github.com/everettjf/PocketNT/pull/978).
+
+## 0.5.7: Graphics and games
 
 - Pictures that stay on the GPU ([#881](https://github.com/everettjf/PocketNT/pull/881), [#890](https://github.com/everettjf/PocketNT/pull/890)), and textures as ASTC where they are faster ([#807](https://github.com/everettjf/PocketNT/pull/807)).
 - Vulkan for Windows programs, complete enough to be on: [#717](https://github.com/everettjf/PocketNT/issues/717), Blender and others wait for it.
@@ -319,7 +326,7 @@ Icons that were blank ([#895](https://github.com/everettjf/PocketNT/issues/895))
 DICloak ([#660](https://github.com/everettjf/PocketNT/issues/660)), MetaTrader's Expert Advisors ([#605](https://github.com/everettjf/PocketNT/issues/605)), Douyin and Soda Music ([#627](https://github.com/everettjf/PocketNT/issues/627), [#448](https://github.com/everettjf/PocketNT/issues/448)), Steam's window ([#529](https://github.com/everettjf/PocketNT/issues/529)), pictures from the phone's camera ([#644](https://github.com/everettjf/PocketNT/issues/644)), UltraViewer ([#909](https://github.com/everettjf/PocketNT/issues/909)), and what packers find
 different from Windows ([#613](https://github.com/everettjf/PocketNT/issues/613), [#433](https://github.com/everettjf/PocketNT/issues/433)), as far as it is a plain fault of ours. Protections are not worked around.
 
-## 0.5.7: Devices and touch
+## 0.5.8: Devices and touch
 
 - USB drives and the SD card as drive letters, through the folders Android gives ([#453](https://github.com/everettjf/PocketNT/issues/453), [#795](https://github.com/everettjf/PocketNT/issues/795)). CD and DVD drives that come and go ([#124](https://github.com/everettjf/PocketNT/issues/124)).
 - Touches that reach programs as touches ([#698](https://github.com/everettjf/PocketNT/issues/698)).

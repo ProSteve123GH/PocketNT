@@ -387,9 +387,10 @@ Rect from_parent(Window* w, const Rect& r) {
     return !p || p == state().desktop ? r : from_client(p, r);
 }
 
-// Recomputes the client rectangle through WM_NCCALCSIZE.
-static void calc_client(Call& c, Window* w, bool params = false) {
+// Recomputes the client rectangle through WM_NCCALCSIZE. True if the program wants all of it painted again.
+static bool calc_client(Call& c, Window* w, bool params = false) {
     Rect cr;
+    bool again = false;
     if (params) {
         struct {
             Rect r[3];
@@ -403,20 +404,21 @@ static void calc_client(Call& c, Window* w, bool params = false) {
         HeapBlock b(sizeof p);
         p.pos = b.p + offsetof(decltype(p), wp);
         std::memcpy(gp<void>(b.p), &p, sizeof p);
-        send_message(c, w, 0x83, 1, b.p);
+        again = (send_message(c, w, 0x83, 1, b.p) & 0x300 /*WVR_REDRAW*/) != 0;
         cr = *gp<Rect>(b.p);
     } else {
         Rect r = to_parent(w, w->rect());
         send_struct(c, w, 0x83 /*WM_NCCALCSIZE*/, 0, r);
         cr = r;
     }
-    if (w->dead) return;
+    if (w->dead) return again;
     cr = from_parent(w, cr);
     Rect old = w->client();
     w->client() = cr;
     relayout();
     const i32 dx = mirrored(w) ? cr.right - old.right : cr.left - old.left;  // children keep their place from where x counts
     if (dx || cr.top != old.top) offset_tree(w, dx, cr.top - old.top);
+    return again;
 }
 
 MinMaxInfo min_max_info(Call& c, Window* w) {
@@ -996,6 +998,7 @@ void notify_window_dpi(Call& c, Window* w, u32 before) {
         if ((w->style() & WS_CAPTION) == WS_CAPTION) {
             const Rect client = w->client();
             set_window_pos(c, w, 0, 0, 0, 0, 0, 0x37 /*SWP_FRAMECHANGED, no move, size, z or activation*/);
+            if (!w->dead) invalidate(w, nullptr, true, true);
             // Fixed dialogs lay their controls out once. Keep their client area
             // intact when the new caption takes up more or less space.
             if (!w->dead && !(w->style() & (WS_MINIMIZE | WS_MAXIMIZE | WS_THICKFRAME))) {
@@ -1107,7 +1110,7 @@ bool set_window_pos(Call& c, Window* w, u64 hafter, i32 x, i32 y, i32 cx, i32 cy
     Rect nr = from_parent(w, Rect{x, y, x + cx, y + cy});
     bool moved = nr.left != before.left || nr.top != before.top;
     bool sized = nr.width() != before.width() || nr.height() != before.height();
-    bool frame = (flags & 0x20 /*SWP_FRAMECHANGED*/) != 0;
+    bool frame = (flags & 0x20 /*SWP_FRAMECHANGED*/) != 0, all = true;
     if (moved && !sized && !frame) {
         offset_window(w, nr.left - before.left, nr.top - before.top);
     } else if (sized || moved || frame) {
@@ -1118,13 +1121,18 @@ bool set_window_pos(Call& c, Window* w, u64 hafter, i32 x, i32 y, i32 cx, i32 cy
         shift(w->client(), dx, dy);
         offset_tree(w, dx, dy);
         relayout();
-        calc_client(c, w, true);
+        all = calc_client(c, w, true) || std::memcmp(&w->client(), &before_client, sizeof(Rect)) != 0;
         if (w->dead) return false;
         if (oldc.width() != w->client().width() || oldc.height() != w->client().height()) w->set_update(Rect{});
     }
     relayout();
     bool now_visible = really_visible(w);
-    if (!(flags & 0x8 /*SWP_NOREDRAW*/) || top) {
+    if (frame && !all && !sized && !moved && !reordered && was_visible && now_visible) {
+        // Only the frame is painted again. LibreOffice sets a theme for each thing that it paints in dark colors, by which its window
+        // hears of a new frame: it painted without end.
+        if (top) damage(w);
+        if (!(flags & 0x8) || top) frame_changed(w);
+    } else if (!(flags & 0x8 /*SWP_NOREDRAW*/) || top) {
         if (was_visible && (moved || sized || !now_visible)) uncover(w, before);
         if (now_visible && top) {
             damage(w);

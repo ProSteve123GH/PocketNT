@@ -1,12 +1,25 @@
 # Changelog
 
-## 0.5.6 (in work)
+## 0.5.6
+
+- **On a Mac**, Windows is installed also when PocketNT is in *Applications*. The last step ended with "the drivers could not be added" ([#986](https://github.com/everettjf/PocketNT/issues/986)). Windows that is there already is not touched.
+- **LibreOffice in dark colors** shows what is in its windows and menus. It painted them again without end, and other programs may have done the same ([#982](https://github.com/everettjf/PocketNT/issues/982)).
+- **Setup on a phone** goes on where the folder *Download* has a file with the name PocketNT, for example an app that was saved without its ending ([#990](https://github.com/everettjf/PocketNT/issues/990), [#954](https://github.com/everettjf/PocketNT/issues/954)).
+- **The gamepad on the screen, and any other,** work in games that bring an XInput library of their own (`xinput1_1.dll` to `xinput1_3.dll`), or use `xinput9_1_0.dll`. Such games saw none ([#971](https://github.com/everettjf/PocketNT/issues/971)).
+
+**Sound,** all by sinyuryuu
+
+- **LINE and other programs made with Qt** find the speaker and the microphone ([#976](https://github.com/everettjf/PocketNT/pull/976)).
+- **The microphone** has a volume, a mute and a meter of its own; they were the speaker's ([#977](https://github.com/everettjf/PocketNT/pull/977)).
+- **Sound at another rate than the phone's**, as in calls, no longer has tones that were not there ([#978](https://github.com/everettjf/PocketNT/pull/978)).
+
+**Programs**
 
 - **Programs from Start see a changed PATH** without a restart of Windows. By asidko, [#945](https://github.com/everettjf/PocketNT/pull/945).
 - **Excel, maximized**, leaves no white strip over the taskbar. By asidko, [#955](https://github.com/everettjf/PocketNT/pull/955).
 - **UDP**: a datagram that nobody took is told to the next receive, as on Windows, and no longer makes the next send fail. By BIANper, [#961](https://github.com/everettjf/PocketNT/pull/961).
 - **Signals between threads** cost less in programs with many threads. By BIANper, [#962](https://github.com/everettjf/PocketNT/pull/962).
-- **x64 and 32-bit programs** are faster on some large cores of Arm's, such as the C1-Ultra: up to half as fast again where they sort. By BIANper, [#963](https://github.com/everettjf/PocketNT/pull/963).
+- **x64 programs** are faster on some large cores of Arm's, such as the Cortex-X4 and C1-Ultra, where they wait less for memory. By BIANper, [#963](https://github.com/everettjf/PocketNT/pull/963).
 
 ## 0.5.5
 
