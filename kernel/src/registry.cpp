@@ -1654,11 +1654,34 @@ static void fix_software_classes() {
         set_sz(shell, u"", u"open");
     }
     // Disc images: opening one puts it into the drive (nt/disc.cpp). Windows' own verb asks a driver that is not here.
-    if (RegNode* disc = reg_child(*classes, u"Windows.IsoFile")) {
+    // Explorer reads HKEY_CLASSES_ROOT, the machine's classes with the user's over them, so a Windows.IsoFile of
+    // the user's would keep Windows' verb, and the handler values on the verb itself would run that handler
+    // instead of the command below it: both trees are told, and those values go.
+    auto disc_image = [&](RegNode& classes) {
+        RegNode* disc = reg_child(classes, u"Windows.IsoFile");
+        if (!disc) return false;
         RegNode& shell = ensure(*disc, u"shell", false);
-        command(ensure(shell, u"mount", false), u"mount");
+        RegNode& mount = ensure(shell, u"mount", false);
+        for (const char16_t* v : {u"ExplorerCommandHandler", u"DelegateExecute"}) drop_value(mount, v);
+        command(mount, u"mount");
+        drop_value(*reg_child(mount, u"command"), u"ExplorerCommandHandler");
         set_sz(shell, u"", u"mount");
         drop_key(shell, u"burn");
+        return true;
+    };
+    if (disc_image(*classes)) {
+        // The extension itself, lest it name a type that is not there and the verb never be found. A type the
+        // user chose for it is theirs: only an empty or broken one of theirs is put back.
+        set_sz(ensure(*classes, u".iso", false), u"", u"Windows.IsoFile");
+        if (RegNode* user = reg_child(*g_root, u"USER"))
+            for (auto& kid : reg_kids(*user)) {
+                if (!upcase(kid->name).ends_with(u"_CLASSES")) continue;
+                disc_image(*kid);
+                if (RegNode* ext = reg_child(*kid, u".iso")) {
+                    const std::u16string id = sz_of(*ext, u"");
+                    if (id.empty() || (!reg_child(*kid, id) && !reg_child(*classes, id))) set_sz(*ext, u"", u"Windows.IsoFile");
+                }
+            }
     }
     RegNode& kinds = ensure(*classes, u"SystemFileAssociations", false);
     if (!program_there(u"\"%ProgramFiles%\\Windows Media Player\\wmplayer.exe\"") && !program_there(u"\"%ProgramFiles(x86)%\\Windows Media Player\\wmplayer.exe\"")) {

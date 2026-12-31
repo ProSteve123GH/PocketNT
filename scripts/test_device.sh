@@ -148,7 +148,7 @@ if command -v zig >/dev/null; then
     guest extendview
     guest handedpipe -municode
     guest codedata
-    guest dibs -luser32 -lgdi32
+    guest dibs -luser32 -lgdi32 -lcomctl32
     guest gpu -ld3d11 -ld3dcompiler_47 -ldxguid
     guest profile -luserenv -ladvapi32
     guest answers -lws2_32 -luser32 -lgdi32 -lpdh -lntdll
@@ -181,8 +181,12 @@ if command -v zig >/dev/null; then
     guest hung -luser32 -lshell32
     guest iconplaces -luser32 -lshell32 -lole32 -luuid -ladvapi32
     guest awake -lpowrprof
+    guest shutdownlevel
+    guest powersettings -lpowrprof
     guest fibers
     guest stackroom -lntdll
+    guest ownguard
+    guest knowndll
     guest addresses
     guest pieces
     guest unanswered -lrpcrt4
@@ -213,6 +217,7 @@ if command -v zig >/dev/null; then
     guest layers -luser32 -lgdi32
     guest menuvisuals -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32
     guest folders -lshell32 -lole32 -luuid
+    guest records -lole32 -loleaut32 -luuid
     guest contexts -luser32
     guest packet -luser32
     guest typing -luser32

@@ -1,5 +1,31 @@
 # Changelog
 
+## 0.5.5
+
+**Repairs that could not wait**
+
+- **Icons on the desktop are there again** where only their names were left. It happened with a display scaling above 250 %, in all versions ([#895](https://github.com/everettjf/PocketNT/issues/895), [#940](https://github.com/everettjf/PocketNT/issues/940)).
+- **Newer phones and tablets of Huawei**: the desktop comes up. It ended at each start, with "Bus error in kernel code" or "setjmp checksum mismatch" in the log. lycoinphanit found the cause, and TC12345bro tried the
+  repair on such a phone ([#673](https://github.com/everettjf/PocketNT/issues/673), [#471](https://github.com/everettjf/PocketNT/issues/471), [#941](https://github.com/everettjf/PocketNT/issues/941)).
+- **Programs that bring a DLL of Windows for another processor** start: Windows' own is used then ([#705](https://github.com/everettjf/PocketNT/issues/705)).
+
+**Programs**
+
+- **OLE DB and ADO**, by which programs reach databases, are installed. By sinyuryuu, [#924](https://github.com/everettjf/PocketNT/pull/924). A Windows that is there already gets them with *Install Windows again*.
+- **Classes for .NET that a program's manifest names** are found. By sinyuryuu, [#921](https://github.com/everettjf/PocketNT/pull/921).
+- **Windows that were layered** and are not any more are opaque at once. By sinyuryuu, [#923](https://github.com/everettjf/PocketNT/pull/923).
+- Smaller answers that programs count on: the order in which they are shut down ([#920](https://github.com/everettjf/PocketNT/pull/920)), and access to a program's file ([#922](https://github.com/everettjf/PocketNT/pull/922)). By sinyuryuu.
+- **Direct3D 9**: shapes that begin between two vertices are drawn from the right place. By LuKazuu, [#926](https://github.com/everettjf/PocketNT/pull/926).
+- **Disc images**: one that is mounted from a program is in the drive, and when it cannot be, the reason is said. By LuKazuu, [#938](https://github.com/everettjf/PocketNT/pull/938).
+
+**Phones and touch**
+
+- **The PC keyboard on the screen** can be hidden, and gives its room back. By asidko, [#933](https://github.com/everettjf/PocketNT/pull/933).
+
+**Linux and macOS**
+
+- **When Windows cannot be installed**, setup says why, and keeps a log: `~/Library/Logs/PocketNT/setup.log` on a Mac, beside Windows on Linux ([#917](https://github.com/everettjf/PocketNT/issues/917)).
+
 ## 0.5.3
 
 **Programs**
