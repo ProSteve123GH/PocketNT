@@ -33,7 +33,7 @@ static bool g_bt_on = false;
 static int g_bt_devices = 0;
 
 struct BtDevice { std::wstring name; std::wstring mac; bool connected; };
-static std::vector<BtDevice> bt_devices;
+static std::vector<BtDevice> g_bt_list;
 
 // Battery
 static bool g_battery_present = false;
@@ -93,7 +93,7 @@ void refresh() {
         if (parts.size() >= 3) count = to_int(parts[2], 0);
         if (count < 0) count = 0;
         g_bt_devices = g_bt_on ? count : 0;
-        bt_devices.clear();
+        g_bt_list.clear();
         if (g_bt_on) {
             size_t idx = 3;
             for (int i = 0; i < count && idx + 2 < parts.size(); i++) {
@@ -101,11 +101,11 @@ void refresh() {
                 d.name = parts[idx];
                 d.mac = parts[idx + 1];
                 d.connected = parts[idx + 2] == L"1";
-                bt_devices.push_back(d);
+                g_bt_list.push_back(d);
                 idx += 3;
             }
         }
-        if (!g_bt_on) { g_bt_devices = 0; bt_devices.clear(); }
+        if (!g_bt_on) { g_bt_devices = 0; g_bt_list.clear(); }
     }
     SYSTEM_POWER_STATUS sps{};
     if (GetSystemPowerStatus(&sps)) {
@@ -142,7 +142,7 @@ static void draw_quick() {
     int w = px(300);
     int rows_count = 4;
     if (page == 1) rows_count = 1 + 1 + 1 + static_cast<int>(wifi_networks.size()) + 1;
-    else if (page == 2) rows_count = 1 + 1 + static_cast<int>(bt_devices.size()) + 1;
+    else if (page == 2) rows_count = 1 + 1 + static_cast<int>(g_bt_list.size()) + 1;
     int h = px(8) + rows_count * px(48) + px(8);
     Canvas c(w, h);
     c.fill({0, 0, w, h}, ui::kPanel);
@@ -232,16 +232,16 @@ static void draw_quick() {
             c.text(buf, {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kFaint, ui::font(11), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
         // devices
-        for (size_t i = 0; i < bt_devices.size(); i++) {
+        for (size_t i = 0; i < g_bt_list.size(); i++) {
             RECT r = R(2 + static_cast<int>(i));
-            const BtDevice &d = bt_devices[i];
+            const BtDevice &d = g_bt_list[i];
             c.text(d.name.empty() ? L"Unknown" : d.name.c_str(),
                    {r.left + px(36), r.top, r.right - px(44), r.bottom}, ui::kText, ui::font(13), DT_VCENTER | DT_SINGLELINE);
             if (d.connected) c.symbol(0xE73E, {r.right - px(36), r.top, r.right - px(4), r.bottom}, ui::kAccent, 14);
         }
         // all settings
         {
-            int last = 2 + static_cast<int>(bt_devices.size());
+            int last = 2 + static_cast<int>(g_bt_list.size());
             RECT r = R(last);
             c.symbol(0xE713, {r.left, r.top, r.left + px(32), r.bottom}, ui::kText, 16);
             c.text(L"All settings", {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kText, ui::font(13));
@@ -292,9 +292,9 @@ static LRESULT CALLBACK quick_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             } else if (page == 2) {
                 if (row == 0) page = 0;
                 else if (row == 1) ui::to_android(L"bt", L"toggle");
-                else if (row >= 2 && row < 2 + static_cast<int>(bt_devices.size())) {
+                else if (row >= 2 && row < 2 + static_cast<int>(g_bt_list.size())) {
                     // paired device row: open Bluetooth settings for connect
-                } else if (row == 2 + static_cast<int>(bt_devices.size())) {
+                } else if (row == 2 + static_cast<int>(g_bt_list.size())) {
                     ui::to_android(L"bt", L"settings");
                 }
             }
