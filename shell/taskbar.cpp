@@ -311,6 +311,10 @@ static void draw(HDC to) {
     }
 
     RECT qs = rect_of({Part::QuickSettings});
+    COLORREF qsBg = ui::kPanel;
+    if (quicksettings::shown()) qsBg = ui::kActive;
+    if (g_hover.part == Part::QuickSettings) qsBg = ui::kHover;
+    back(qs, qsBg);  // subtle grouped background behind the cluster, hover highlight across whole cluster
     int qx = qs.left + px(6);
     c.symbol(quicksettings::wifi_glyph(), {qx, qs.top, qx + px(22), qs.bottom}, ui::kText, 14); qx += px(26);
     c.symbol(quicksettings::bt_glyph(), {qx, qs.top, qx + px(22), qs.bottom}, ui::kText, 14); qx += px(26);
@@ -350,8 +354,8 @@ static void draw(HDC to) {
     GetTimeFormatEx(LOCALE_NAME_USER_DEFAULT, TIME_NOSECONDS, nullptr, nullptr, time, 40);
     GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, DATE_SHORTDATE, nullptr, nullptr, date, 40, nullptr);
     RECT clock = rect_of({Part::Clock});
-    c.text(time, {clock.left, px(4), clock.right - px(10), all.bottom / 2}, ui::kText, ui::font(12), DT_RIGHT);
-    c.text(date, {clock.left, all.bottom / 2, clock.right - px(10), all.bottom - px(4)}, ui::kText, ui::font(12), DT_RIGHT);
+    c.text(time, {clock.left, px(4), clock.right - px(10), all.bottom / 2}, ui::kText, ui::font(12, true), DT_RIGHT);
+    c.text(date, {clock.left, all.bottom / 2, clock.right - px(10), all.bottom - px(4)}, ui::kText, ui::font(11), DT_RIGHT);
     if (tray::unread()) c.round({clock.right - px(8), px(8), clock.right - px(2), px(14)}, px(3), ui::kAccent);
     RECT edge = rect_of({Part::Desktop});
     c.fill({edge.left, px(10), edge.left + 1, all.bottom - px(10)}, g_hover.part == Part::Desktop ? ui::kText : ui::kBorder);
