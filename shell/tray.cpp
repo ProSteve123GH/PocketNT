@@ -6,6 +6,7 @@
 #include <windowsx.h>
 
 #include <algorithm>
+#include <ctime>
 #include <string>
 #include <vector>
 
@@ -176,19 +177,78 @@ static void notify(const Icon &i, const wchar_t *title, const wchar_t *text, DWO
 
 // ---- the list of them ---------------------------------------------------------------------------
 
+static int g_list_cal_h;
+
 static void draw_list() {
     RECT work = ui::work_area();
-    int w = px(380), most = work.bottom - work.top - px(24), h = px(52);
-    size_t first = g_notes.size();
-    while (first > 0 && h + note_height(g_notes[first - 1], w - px(16)) + px(8) <= most) h += note_height(g_notes[--first], w - px(16)) + px(8);
-    if (g_notes.empty()) h += px(60);
+    int w = px(380);
+    int maxH = work.bottom - work.top - px(24);
+
+    // ---- month calendar ---------------------------------------------------------
+    SYSTEMTIME today;
+    GetLocalTime(&today);
+    static const int dim[] = {31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
+    int days = dim[today.wMonth - 1];
+    if (today.wMonth == 2 && ((today.wYear % 4 == 0 && today.wYear % 100 != 0) || today.wYear % 400 == 0)) days = 29;
+    struct tm tm{};
+    tm.tm_year = today.wYear - 1900;
+    tm.tm_mon = today.wMonth - 1;
+    tm.tm_mday = 1;
+    mktime(&tm);
+    int first = tm.tm_wday;  // 0 = Sunday
+    int rows = (first + days + 6) / 7;
+    int calH = px(32) + px(18) + rows * px(24) + px(6);
+    g_list_cal_h = calH;
+
+    int most = maxH - calH;
+    if (most < px(52)) most = px(52);
+    int h = calH + px(52);
+    size_t firstNote = g_notes.size();
+    while (firstNote > 0 && h + note_height(g_notes[firstNote - 1], w - px(16)) + px(8) <= maxH)
+        h += note_height(g_notes[--firstNote], w - px(16)) + px(8);
+    if (g_notes.empty()) h = std::min<int>(h + px(60), maxH);
+    if (h > maxH) h = maxH;
+    if (h < calH + px(52)) h = calH + px(52);
+
     Canvas c(w, h);
     c.fill({0, 0, w, h}, ui::kPanel);
-    c.text(ui::word(ui::Word::Notifications), {px(20), px(8), w - px(60), px(44)}, ui::kText, ui::font(13, true));
-    if (g_notes.empty()) c.text(ui::word(ui::Word::NoNotifications), {0, px(44), w, h - px(8)}, ui::kFaint, ui::font(12), DT_CENTER);
-    else c.symbol(0xE74D, {w - px(48), px(10), w - px(12), px(42)}, ui::kText, 14);
-    int y = px(48);
-    for (size_t i = g_notes.size(); i-- > first;) {
+
+    // calendar
+    wchar_t title[64];
+    GetDateFormatEx(LOCALE_NAME_USER_DEFAULT, 0, &today, L"MMMM yyyy", title, 64, nullptr);
+    c.text(title, {0, px(8), w, px(32)}, ui::kText, ui::font(13, true), DT_CENTER);
+    const wchar_t *hdr = L"SMTWTFS";
+    int gridLeft = px(8);
+    int cellW = (w - px(16)) / 7;
+    int headerY = px(32);
+    for (int i = 0; i < 7; i++) {
+        wchar_t ch[2] = {hdr[i], 0};
+        RECT r{gridLeft + i * cellW, headerY, gridLeft + (i + 1) * cellW, headerY + px(18)};
+        c.text(ch, r, ui::kFaint, ui::font(10), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
+    int gridStart = px(50);
+    for (int d = 1; d <= days; d++) {
+        int idx = first + d - 1;
+        int col = idx % 7, row = idx / 7;
+        int cx = gridLeft + col * cellW;
+        int cy = gridStart + row * px(24);
+        if (d == today.wDay) {
+            c.round({cx + px(2), cy + px(2), cx + cellW - px(2), cy + px(22)}, px(10), ui::kAccent);
+        }
+        wchar_t buf[8];
+        wsprintfW(buf, L"%d", d);
+        RECT cell{cx, cy, cx + cellW, cy + px(24)};
+        COLORREF colr = (d == today.wDay) ? 0x00FFFFFF : ui::kText;
+        c.text(buf, cell, colr, ui::font(11), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    }
+
+    // notifications
+    int base = calH;
+    c.text(ui::word(ui::Word::Notifications), {px(20), base + px(8), w - px(60), base + px(44)}, ui::kText, ui::font(13, true));
+    if (g_notes.empty()) c.text(ui::word(ui::Word::NoNotifications), {0, base + px(44), w, h - px(8)}, ui::kFaint, ui::font(12), DT_CENTER);
+    else c.symbol(0xE74D, {w - px(48), base + px(10), w - px(12), base + px(42)}, ui::kText, 14);
+    int y = base + px(48);
+    for (size_t i = g_notes.size(); i-- > firstNote;) {
         const Note &n = g_notes[i];
         RECT r{px(8), y, w - px(8), y + note_height(n, w - px(16))};
         c.round(r, px(6), ui::kHover);
@@ -219,7 +279,7 @@ static LRESULT CALLBACK list_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             RECT r;
             GetClientRect(w, &r);
             const POINT p = Canvas::pointer(w, lp);
-            if (p.x > r.right - px(52) && p.y < px(46)) {
+            if (p.x > r.right - px(52) && p.y > g_list_cal_h + px(6) && p.y < g_list_cal_h + px(46)) {
                 for (Note &n : g_notes) DestroyIcon(n.icon);
                 g_notes.clear();
                 draw_list();

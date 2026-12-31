@@ -1202,6 +1202,18 @@ public final class MainActivity extends PanelActivity {
         fillExternalNote.setAlpha(0.75f);
         root.addView(fillExternalNote, nlp);
 
+        root.addView(caption(dlgCtx, R.string.bar_taskbar), blp);
+        final RadioGroup taskbarGroup = new RadioGroup(dlgCtx);
+        String[] taskbarNames = {getString(R.string.bar_taskbar_left), getString(R.string.bar_taskbar_center)};
+        for (int i = 0; i < taskbarNames.length; i++) {
+            RadioButton b = new RadioButton(dlgCtx);
+            b.setId(i + 1);
+            b.setText(taskbarNames[i]);
+            taskbarGroup.addView(b);
+        }
+        taskbarGroup.check(getSharedPreferences("app", MODE_PRIVATE).getBoolean("taskbar_center", false) ? 2 : 1);
+        root.addView(taskbarGroup);
+
         TextView gpu = new TextView(dlgCtx);
         gpu.setText(Gpu.unfit() ? getString(R.string.display_no_gpu) : getString(R.string.display_gpu, Gpu.name()));
         gpu.setTextSize(TypedValue.COMPLEX_UNIT_SP, 13);
@@ -1237,6 +1249,9 @@ public final class MainActivity extends PanelActivity {
                     ExternalOutput.setAutoEnabled(this, autoExt);
                     ExternalOutput.setFillEnabled(this, fillExternalBox.isChecked());
                     ExternalOutput.setMode(this, externalModeGroup.getCheckedRadioButtonId() - 1);
+                    boolean taskbarCenter = taskbarGroup.getCheckedRadioButtonId() == 2;
+                    getSharedPreferences("app", MODE_PRIVATE).edit().putBoolean("taskbar_center", taskbarCenter).apply();
+                    session.link().start("pntshell.exe taskbar_align " + (taskbarCenter ? "center" : "left"));
                     Older.theme(MainActivity.this, mode);
                     if (panel != null) panel.typingHeight(typingHeight());
                     if (panel != null) panel.setSmoothWhenZoomed(smooth);

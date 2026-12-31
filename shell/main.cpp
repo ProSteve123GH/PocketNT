@@ -378,6 +378,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
     if (args && count == 3 && !wcscmp(args[1], L"start")) return start(args[2]);
     if (args && count == 3 && !wcscmp(args[1], L"user")) return as_user(args[2]);
     if (args && count == 3 && !wcscmp(args[1], L"show")) return show(args[2]);
+    if (args && count == 3 && !wcscmp(args[1], L"taskbar_align")) { taskbar::set_alignment(!wcscmp(args[2], L"center")); return 0; }
     if (args && count == 3 && !wcscmp(args[1], L"open")) return files::open(args[2]);
     if (args && count == 3 && !wcscmp(args[1], L"with")) return files::open_with(args[2]);
     if (args && count == 3 && !wcscmp(args[1], L"unpack")) return files::unpack(args[2]);

@@ -59,6 +59,7 @@ static RECT bar() {
 // Where Windows keeps whether its own taskbar has the icons at the left (0, ours unless told otherwise) or in the middle (1).
 static constexpr wchar_t kAdvanced[] = L"Software\\Microsoft\\Windows\\CurrentVersion\\Explorer\\Advanced", kAlign[] = L"TaskbarAl";
 static bool g_middle;
+static UINT g_align_message;
 
 bool in_the_middle() { return g_middle; }
 
@@ -599,6 +600,13 @@ static LRESULT CALLBACK proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
         changed();
         return 0;
     }
+    if (msg == g_align_message && g_align_message) {
+        read_align();
+        place();
+        changed();
+        tell_reach();
+        return 0;
+    }
     if (msg == look_message()) {
         ui::load_theme();
         // Start and the other popups are drawn as they open. One that is open closes, as when another window comes to the front.
@@ -741,6 +749,7 @@ static DWORD WINAPI run(void *) {
         start::init();
         g_shell_hook = RegisterWindowMessageW(L"SHELLHOOK");
         RegisterShellHookWindow(g_window);
+        g_align_message = RegisterWindowMessageW(L"PntTaskbarAlign");
         for (int i = 0; i < static_cast<int>(ARRAYSIZE(kKeys)); i++)
             RegisterHotKey(g_window, i, kKeys[i].modifiers | (kKeys[i].vk == VK_TAB ? 0 : MOD_NOREPEAT), kKeys[i].vk);
         SetTimer(g_window, kClock, 1000, nullptr);
@@ -772,6 +781,12 @@ HWND desktop() { return g_desktop; }
 
 RECT quick_rect() { return on_screen({Part::QuickSettings}); }
 RECT clock_rect() { return on_screen({Part::Clock}); }
-void set_alignment(bool middle) { g_middle = middle; place(); changed(); }
+void set_alignment(bool middle) {
+    const DWORD v = middle ? 1 : 0;
+    RegSetKeyValueW(HKEY_CURRENT_USER, kAdvanced, kAlign, REG_DWORD, &v, sizeof v);
+    g_middle = middle;
+    if (g_window) { place(); changed(); tell_reach(); }
+    if (HWND bar = FindWindowW(L"Shell_TrayWnd", nullptr)) PostMessageW(bar, g_align_message ? g_align_message : RegisterWindowMessageW(L"PntTaskbarAlign"), 0, 0);
+}
 
 }
