@@ -246,6 +246,7 @@ if command -v zig >/dev/null; then
     guest rows -ld3d11
     guest sound -lole32 -lwinmm -luser32 -lmf -lmfplat -lmfuuid -ldsound -ldxguid -luuid
     guest wavenames -lole32 -lwinmm
+    guest loopback -lole32 -luuid
     guest speech -lole32 -luuid
     guest fixeddll
     guest nesting -luser32
