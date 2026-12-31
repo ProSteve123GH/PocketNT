@@ -55,7 +55,8 @@ export default function software(context: LoadContext): Plugin {
     },
     async contentLoaded({content, actions}) {
       const data = await actions.createData('software.json', JSON.stringify(content as Software));
-      actions.addRoute({path: '/software', component: '@site/src/components/Software.tsx', modules: {software: data}, exact: true});
+      const prefix = context.baseUrl.replace(/\/$/, '');
+      actions.addRoute({path: `${prefix}/software`, component: '@site/src/components/Software.tsx', modules: {software: data}, exact: true});
     },
   };
 }
