@@ -100,6 +100,12 @@ final class Link {
         /** The user wants the app's menu, or a file, or a web address, opened or shared by an app. */
         default void onHandOver(String verb, String what) { }
 
+        /** Wi-Fi status line (without the leading "W "). */
+        default void wifiStatus(String line) { }
+
+        /** Bluetooth status line (without the leading "L "). */
+        default void bluetoothStatus(String line) { }
+
         /** Windows was shut down, or is to start again. */
         default void onEnded(boolean restart) { }
 
@@ -517,6 +523,14 @@ final class Link {
 
     void battery(int state) {
         send("B " + state);
+    }
+
+    void wifiStatus(String line) {
+        send("W " + line);
+    }
+
+    void bluetoothStatus(String line) {
+        send("L " + line);
     }
 
     /** What a game controller has pressed, see Gamepads. */

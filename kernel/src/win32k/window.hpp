@@ -614,6 +614,10 @@ struct Display {
     std::atomic<u32> ending{0};    // the session: 1 shut down, 2 restart
     std::atomic<u32> networks{0};  // counts up when the phone has another network; a futex (nt/nsi.cpp)
     std::atomic<u32> battery{0};  // percentage, then present, online, charging, discharging in bits 8..11
+    std::atomic<u32> wifi_version{0};  // counts up when `wifi` has a new cached payload from Android
+    char wifi[256]{};
+    std::atomic<u32> bt_version{0};  // counts up when `bt` has a new cached payload from Android
+    char bt[4096]{};
     DisplayRequest requests[32];
     std::atomic<u32> said{0};      // `message` is for the display
     char message[4096];

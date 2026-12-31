@@ -386,6 +386,8 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
     if (args && count == 3 && !wcscmp(args[1], L"view")) return viewer::run(args[2]);
     if (args && count == 3 && !wcscmp(args[1], L"background")) return files::background(args[2]);
     if (args && count == 3 && !wcscmp(args[1], L"settings")) return files::settings(args[2]);
+    if (args && count == 2 && !wcscmp(args[1], L"shutdown")) { ui::end_session(false); return 0; }
+    if (args && count == 2 && !wcscmp(args[1], L"restart")) { ui::end_session(true); return 0; }
     // One shell per session: a second one's desktop would lie on top of all windows. Held until this process ends.
     CreateMutexW(nullptr, TRUE, L"Local\\PocketNT.Shell");
     const bool first = GetLastError() != ERROR_ALREADY_EXISTS;

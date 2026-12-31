@@ -1,13 +1,25 @@
 package com.pocketnt.app;
 
+import android.Manifest;
 import android.app.ActivityManager;
+import android.bluetooth.BluetoothAdapter;
+import android.bluetooth.BluetoothDevice;
+import android.bluetooth.BluetoothManager;
+import android.bluetooth.BluetoothProfile;
 import android.content.ActivityNotFoundException;
 import android.content.BroadcastReceiver;
 import android.content.IntentFilter;
+import android.content.pm.PackageManager;
 import android.hardware.input.InputManager;
 import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
+import android.net.NetworkCapabilities;
+import android.net.wifi.SupplicantState;
+import android.net.wifi.WifiInfo;
+import android.net.wifi.WifiManager;
+import android.os.Build;
+import android.provider.Settings;
 import android.os.BatteryManager;
 import android.content.ClipData;
 import android.content.ClipboardManager;
@@ -151,6 +163,33 @@ final class Session implements Link.Listener {
             Intent state = app.registerReceiver(null, new IntentFilter(Intent.ACTION_BATTERY_CHANGED));
             if (state != null) battery.onReceive(app, state);
         }
+        if (!watchingWifi) {
+            IntentFilter wf = new IntentFilter();
+            wf.addAction(WifiManager.WIFI_STATE_CHANGED_ACTION);
+            wf.addAction(WifiManager.NETWORK_STATE_CHANGED_ACTION);
+            try {
+                app.registerReceiver(wifiReceiver, wf);
+                watchingWifi = true;
+            } catch (SecurityException e) {
+                Log.i(Kernel.TAG, "not watching wifi: " + e);
+            }
+        }
+        if (!watchingBt) {
+            IntentFilter bf = new IntentFilter();
+            bf.addAction(BluetoothAdapter.ACTION_STATE_CHANGED);
+            bf.addAction(BluetoothDevice.ACTION_BOND_STATE_CHANGED);
+            bf.addAction(BluetoothAdapter.ACTION_CONNECTION_STATE_CHANGED);
+            try {
+                app.registerReceiver(btReceiver, bf);
+                watchingBt = true;
+            } catch (SecurityException e) {
+                Log.i(Kernel.TAG, "not watching bt: " + e);
+            }
+        }
+        pushWifiStatus();
+        pushBluetoothStatus();
+        main.removeCallbacks(wifiPoll);
+        main.postDelayed(wifiPoll, 5000);
         gamepads.tellAll();
         SessionService.start(app);
         external.startMonitoring();
@@ -199,6 +238,8 @@ final class Session implements Link.Listener {
     }
 
     private boolean watchingBattery;
+    private boolean watchingWifi;
+    private boolean watchingBt;
     private final BroadcastReceiver battery = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -217,6 +258,28 @@ final class Session implements Link.Listener {
         }
     };
 
+    private final BroadcastReceiver wifiReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            pushWifiStatus();
+        }
+    };
+
+    private final BroadcastReceiver btReceiver = new BroadcastReceiver() {
+        @Override
+        public void onReceive(Context context, Intent intent) {
+            pushBluetoothStatus();
+        }
+    };
+
+    private final Runnable wifiPoll = new Runnable() {
+        @Override
+        public void run() {
+            pushWifiStatus();
+            if (link != null) main.postDelayed(this, 5000);
+        }
+    };
+
     // Programs that are open have to hear of another network: their connections and the addresses that they have looked up belong
     // to the old one. A VPN for this app counts, as its network is the app's own then.
     private void networkIsNew() {
@@ -224,6 +287,7 @@ final class Session implements Link.Listener {
         if (at == null) return;
         Network now = app.getSystemService(ConnectivityManager.class).getActiveNetwork();
         at.networkChanged(now == null ? 0 : now.getNetworkHandle());
+        pushWifiStatus();
     }
 
     private final Runnable tellNetwork = this::networkIsNew;
@@ -266,12 +330,163 @@ final class Session implements Link.Listener {
             app.unregisterReceiver(battery);
             watchingBattery = false;
         }
+        if (watchingWifi) {
+            app.unregisterReceiver(wifiReceiver);
+            watchingWifi = false;
+        }
+        if (watchingBt) {
+            app.unregisterReceiver(btReceiver);
+            watchingBt = false;
+        }
+        main.removeCallbacks(wifiPoll);
         SessionService.stop(app);
         needed = false;
         tellAwake();
         windows.clear();
         starting.clear();
         for (ProgramActivity p : new ArrayList<>(programs)) p.finishAndRemoveTask();
+    }
+
+    private void pushWifiStatus() {
+        Link at = link;
+        if (at == null) return;
+        at.wifiStatus(buildWifiStatus());
+    }
+
+    private String buildWifiStatus() {
+        WifiManager wm = (WifiManager) app.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        boolean on = wm != null && wm.isWifiEnabled();
+        // permission for SSID
+        boolean perm;
+        if (Build.VERSION.SDK_INT >= 33) {
+            perm = app.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED;
+        } else {
+            perm = app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        }
+        boolean connected = false;
+        int quality = -1;
+        String ssid = "";
+        if (wm != null) {
+            try {
+                WifiInfo info = wm.getConnectionInfo();
+                if (info != null) {
+                    SupplicantState st = info.getSupplicantState();
+                    connected = st == SupplicantState.COMPLETED && info.getNetworkId() != -1;
+                    if (connected) {
+                        int rssi = info.getRssi();
+                        int level = wm.calculateSignalLevel(rssi, 5);
+                        quality = level * 25;
+                        if (quality < 0) quality = 0;
+                        if (quality > 100) quality = 100;
+                        if (perm) {
+                            String s = info.getSSID();
+                            if (s != null) {
+                                if (s.startsWith("\"") && s.endsWith("\"") && s.length() >= 2) s = s.substring(1, s.length() - 1);
+                                s = s.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
+                                ssid = s;
+                            }
+                        }
+                    }
+                }
+            } catch (SecurityException e) {
+                perm = false;
+                ssid = "";
+                connected = false;
+                quality = -1;
+            }
+        }
+        if (!perm) ssid = "";
+        if (!connected) quality = -1;
+        // inet capability
+        ConnectivityManager cm = app.getSystemService(ConnectivityManager.class);
+        boolean inet = false;
+        try {
+            Network n = cm.getActiveNetwork();
+            NetworkCapabilities caps = cm.getNetworkCapabilities(n);
+            inet = caps != null && caps.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET);
+        } catch (RuntimeException ignored) {
+        }
+        // If not connected, SSID should be empty
+        if (!connected) ssid = "";
+        return (on ? 1 : 0) + "\t" + quality + "\t" + ssid + "\t" + (perm ? 1 : 0) + "\t" + (inet ? 1 : 0);
+    }
+
+    private void pushBluetoothStatus() {
+        Link at = link;
+        if (at == null) return;
+        at.bluetoothStatus(buildBluetoothStatus());
+    }
+
+    private String buildBluetoothStatus() {
+        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+        boolean on = adapter != null && adapter.isEnabled();
+        boolean perm;
+        if (Build.VERSION.SDK_INT >= 31) {
+            perm = app.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
+        } else {
+            perm = true;
+        }
+        int count = 0;
+        // placeholder count filled later
+        List<String> devices = new ArrayList<>();
+        if (adapter != null && on && perm) {
+            try {
+                java.util.Set<BluetoothDevice> bonded = adapter.getBondedDevices();
+                if (bonded != null) {
+                    int n = 0;
+                    for (BluetoothDevice d : bonded) {
+                        if (n >= 16) break;
+                        String name = "";
+                        try { name = d.getName(); } catch (SecurityException ignored) { name = ""; }
+                        if (name == null) name = "";
+                        name = name.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
+                        String mac = "";
+                        try { mac = d.getAddress(); } catch (SecurityException ignored) { mac = ""; }
+                        if (mac == null) mac = "";
+                        mac = mac.replace(":", "").replace("-", "");
+                        boolean connected = false;
+                        try {
+                            BluetoothManager bm = app.getSystemService(BluetoothManager.class);
+                            connected = bm != null && bm.getConnectionState(d, BluetoothProfile.GATT) == BluetoothProfile.STATE_CONNECTED;
+                        } catch (SecurityException ignored) {
+                            connected = false;
+                        }
+                        String entry = name + "\t" + mac + "\t" + (connected ? 1 : 0);
+                        // guard length (prefix is at most ~8 chars)
+                        if (entry.length() + 8 > 3500) break;
+                        devices.add(entry);
+                        n++;
+                    }
+                }
+            } catch (SecurityException e) {
+                perm = false;
+            }
+        }
+        count = devices.size();
+        // rebuild with count
+        StringBuilder out = new StringBuilder();
+        out.append(on ? 1 : 0).append('\t').append(perm ? 1 : 0).append('\t').append(count);
+        for (String e : devices) {
+            out.append('\t').append(e);
+        }
+        String result = out.toString();
+        if (result.length() > 3500) {
+            // truncate: remove last device entries until under limit
+            while (result.length() > 3500 && count > 0) {
+                count--;
+                // rebuild
+                StringBuilder o2 = new StringBuilder();
+                o2.append(on ? 1 : 0).append('\t').append(perm ? 1 : 0).append('\t').append(count);
+                for (int i = 0; i < count; i++) o2.append('\t').append(devices.get(i));
+                result = o2.toString();
+                devices = new ArrayList<>(devices.subList(0, count));
+            }
+        }
+        if (!perm) {
+            // perm=0 with empty devices
+            result = (on ? 1 : 0) + "\t0\t0";
+        }
+        return result;
     }
 
     Link link() {
@@ -616,7 +831,63 @@ final class Session implements Link.Listener {
                 if (front != null && tab > 0) front.missingFile(what.substring(tab + 1), what.substring(0, tab));
                 return;
             }
+            if (verb.equals("shutdown")) { onEnded(false); return; }
+            if (verb.equals("restart")) { onEnded(true); return; }
             Context from = front != null ? front : app;
+            if (verb.equals("wifi")) {
+                WifiManager wm = (WifiManager) app.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+                if (what.equals("settings")) {
+                    Intent i = new Intent(Settings.ACTION_WIFI_SETTINGS);
+                    if (from == app) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { from.startActivity(i); } catch (RuntimeException e) { Toast.makeText(app, e.getMessage(), Toast.LENGTH_LONG).show(); }
+                    return;
+                }
+                boolean enable;
+                if (what.equals("on")) enable = true;
+                else if (what.equals("off")) enable = false;
+                else if (what.equals("toggle")) enable = !(wm != null && wm.isWifiEnabled());
+                else return;
+                boolean ok = false;
+                if (wm != null) {
+                    try { ok = wm.setWifiEnabled(enable); } catch (SecurityException e) { ok = false; }
+                }
+                if (!ok) {
+                    Intent i;
+                    if (Build.VERSION.SDK_INT >= 30) i = new Intent(Settings.Panel.ACTION_INTERNET_CONNECTIVITY);
+                    else i = new Intent(Settings.ACTION_WIFI_SETTINGS);
+                    if (from == app) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { from.startActivity(i); } catch (RuntimeException e) { Toast.makeText(app, e.getMessage(), Toast.LENGTH_LONG).show(); }
+                }
+                pushWifiStatus();
+                return;
+            }
+            if (verb.equals("bt")) {
+                BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
+                if (what.equals("settings")) {
+                    Intent i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+                    if (from == app) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { from.startActivity(i); } catch (RuntimeException e) { Toast.makeText(app, e.getMessage(), Toast.LENGTH_LONG).show(); }
+                    return;
+                }
+                boolean enable;
+                if (what.equals("on")) enable = true;
+                else if (what.equals("off")) enable = false;
+                else if (what.equals("toggle")) enable = !(adapter != null && adapter.isEnabled());
+                else return;
+                boolean ok = false;
+                if (adapter != null) {
+                    try {
+                        ok = enable ? adapter.enable() : adapter.disable();
+                    } catch (SecurityException e) { ok = false; }
+                }
+                if (!ok) {
+                    Intent i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+                    if (from == app) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { from.startActivity(i); } catch (RuntimeException e) { Toast.makeText(app, e.getMessage(), Toast.LENGTH_LONG).show(); }
+                }
+                pushBluetoothStatus();
+                return;
+            }
             try {
                 Intent i = WindowsFiles.intent(from, verb, what);
                 if (!verb.equals("open") || !what.startsWith("http"))

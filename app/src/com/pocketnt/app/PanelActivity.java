@@ -1210,7 +1210,7 @@ abstract class PanelActivity extends Activity implements Link.Listener {
 
     /** Hardly to be seen, once the user knows it: the taskbar has a button for the bar too. */
     private void quietHandle() {
-        handle.setAlpha(getSharedPreferences("app", MODE_PRIVATE).getBoolean("knows the bar", false) ? .4f : 1);
+        handle.setAlpha(getSharedPreferences("app", MODE_PRIVATE).getBoolean("knows the bar", false) ? .8f : 1);
     }
 
     private long barLeft;  // when a touch beside the bar hid it

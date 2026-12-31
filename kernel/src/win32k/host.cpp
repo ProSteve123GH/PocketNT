@@ -970,6 +970,12 @@ volatile sig_atomic_t g_told_to_end;  // SIGTERM came: the display of the sessio
                     outside.look(lines);
                     // The user brought a window up that has a view.
                     if (ready()) {
+                        static bool desktop_ready_seen = false;
+                        if (!desktop_ready_seen) {
+                            desktop_ready_seen = true;
+                            dirty = Rect{0, 0, g_w, g_h};
+                            unseen = Rect{};
+                        }
                         Queue* q = find_queue(foreground_thread());
                         Window* w = q && !display().front ? window(q->active) : nullptr;
                         for (int guard = 0; w && !main_window(w) && w->owner() && guard < 64; ++guard) w = w->owner()->top();
@@ -993,6 +999,8 @@ volatile sig_atomic_t g_told_to_end;  // SIGTERM came: the display of the sessio
                     const Rect work = work_area();
                     if (dirty.left <= work.left + 1) dirty.left = 0;
                     if (dirty.right >= work.right - 1) dirty.right = g_w;
+                    if (dirty.top <= work.top + 1) dirty.top = 0;
+                    if (dirty.bottom >= work.bottom - 1) dirty.bottom = g_h;
                 }
                 if (drawn) drawn->before(g_to.pixels, g_w, g_h, 0, dirty);
                 compose(dirty);
@@ -1263,6 +1271,28 @@ void take_line(std::string line, Client* from = nullptr) {
         }
         return;
     }
+    if (line[0] == 'W' && line.size() >= 2) {
+        const char* src = line.c_str() + 2;
+        size_t len = std::strlen(src);
+        if (len > sizeof display().wifi - 1) len = sizeof display().wifi - 1;
+        display().wifi_version.fetch_add(1, std::memory_order_release);
+        std::memcpy(display().wifi, src, len);
+        display().wifi[len] = '\0';
+        display().wifi_version.fetch_add(1, std::memory_order_release);
+        display().ev.notify_all();
+        return;
+    }
+    if (line[0] == 'L' && line.size() >= 2) {
+        const char* src = line.c_str() + 2;
+        size_t len = std::strlen(src);
+        if (len > sizeof display().bt - 1) len = sizeof display().bt - 1;
+        display().bt_version.fetch_add(1, std::memory_order_release);
+        std::memcpy(display().bt, src, len);
+        display().bt[len] = '\0';
+        display().bt_version.fetch_add(1, std::memory_order_release);
+        display().ev.notify_all();
+        return;
+    }
     if (from && line[0] == 'o') {
         std::lock_guard lk(g_clients_mu);
         from->pending = line.substr(1);
@@ -1479,6 +1509,36 @@ bool tell_display(const std::string& text) {
     display().said = 1;
     display().ev.notify_all();
     return true;
+}
+
+bool wifi_status(std::string& out) {
+    UserGuard g;
+    Display& d = display();
+    for (;;) {
+        const u32 v1 = d.wifi_version.load(std::memory_order_acquire);
+        if (v1 == 0) return false;
+        if ((v1 & 1) != 0) continue;
+        const size_t n = std::strlen(d.wifi);
+        out.assign(d.wifi, n);
+        const u32 v2 = d.wifi_version.load(std::memory_order_acquire);
+        if (v1 != v2 || (v2 & 1) != 0) continue;
+        return true;
+    }
+}
+
+bool bt_status(std::string& out) {
+    UserGuard g;
+    Display& d = display();
+    for (;;) {
+        const u32 v1 = d.bt_version.load(std::memory_order_acquire);
+        if (v1 == 0) return false;
+        if ((v1 & 1) != 0) continue;
+        const size_t n = std::strlen(d.bt);
+        out.assign(d.bt, n);
+        const u32 v2 = d.bt_version.load(std::memory_order_acquire);
+        if (v1 != v2 || (v2 & 1) != 0) continue;
+        return true;
+    }
 }
 
 void end_session(bool restart) {

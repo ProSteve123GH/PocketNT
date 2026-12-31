@@ -104,3 +104,14 @@ storage, old CPU). Do not treat missing local NDK, Zig, JDK, or attached devices
   download link and concrete test steps, then use their results. Do not call a task done solely
   because it could not be tested here; hand off the device check instead.
 - Never use an Android emulator.
+
+## General rules
+
+- **No binaries in git:** Never commit Windows `.exe`/`.dll` binaries; `scripts/check_tree.py` rejects MZ headers. All builds happen in GitHub Actions only.
+- **Upgrade contract:** An app update over an old rootfs must launch into a working desktop with no manual steps. All installs must be idempotent for both updating users and fresh installs / rootfs replacement.
+- **Display rules:** External resolution is authoritative; the main screen fits/contains with black bars allowed, never clip icons — applies to both Mirror and Extend modes.
+- **No Android emulator:** Never use one.
+- **Build in CI / test on real hardware:** Builds run in GitHub Actions (NDK 29, Zig 0.17, JDK 21); device verification on the user's Samsung Galaxy Tab A11+ and Android/Google TV 14 Xenon G2K.
+- **Persistent-session delegation protocol:** The Orchestrator (`PocketNT-Fork-GENERAL`) delegates implementation, review, root-cause analysis, and testing to the persistent specialized sessions via `tools.opencode.session.prompt` + `scripts/handoff.py` — `PocketNT-Fork-FEATURES/FIX` (`ses_d3d91f058ffeBBUx2L5qlpKGcE`), `PocketNT-Fork-APPTESTER` (`ses_d3d8b8843ffebsaMZmPjSlQihI`), `PocketNT-Fork-AUTOSYNC` (`ses_d3de92a64ffd8RREZB07xclejl`). The Orchestrator handles coordination, decisions, `git push`, and reporting only.
+- **Side-bar handle:** Always keep, enable, and show the floating center-left handle that opens Android's settings bar (Display, external screen, Mouse, sleep); never make the Android settings bar unreachable.
+- **Wi-Fi / Bluetooth scope:** Status + toggles only (no full pairing UI), with graceful fallback to Android Settings when restricted APIs block the toggle.

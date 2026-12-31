@@ -111,6 +111,7 @@ public final class MainActivity extends PanelActivity {
     @Override
     public void onShell() {
         if (!seen) seen();
+        matchHandle();
     }
 
     private void seen() {

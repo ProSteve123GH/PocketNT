@@ -1369,8 +1369,9 @@ NTSYS(NtDeviceIoControlFile) {
         return s;
     }
     if (f->dev == Device::Android) {
-        s = android_ioctl(c.arg32(5), c.arg(6), c.arg32(7));
-        complete_io(c, c.arg(1), c.arg(4), s, 0);
+        u64 info = 0;
+        s = android_ioctl(c.arg32(5), c.arg(6), c.arg32(7), c.arg(8), c.arg32(9), info);
+        if (nt_success(s)) complete_io(c, c.arg(1), c.arg(4), s, info);
         return s;
     }
     if (f->dev == Device::Mmcss) {
