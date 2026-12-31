@@ -4,6 +4,7 @@
 #include "files.hpp"
 #include "programs.hpp"
 #include "start.hpp"
+#include "search.hpp"
 #include "switcher.hpp"
 #include "texts.hpp"
 #include "tray.hpp"
@@ -531,7 +532,7 @@ static void click(Place p, POINT at) {
         case Part::Start: start::toggle(); break;
         case Part::Tasks: switcher::toggle(); break;
         case Part::Menu: ui::to_android(L"menu", L""); break;
-        case Part::Search: start::toggle(); break;
+        case Part::Search: search::toggle(); break;
         case Part::QuickSettings: quicksettings::toggle(); break;
         case Part::Desktop: show_desktop(); break;
         case Part::Clock: tray::toggle_list(); break;
@@ -744,6 +745,7 @@ static DWORD WINAPI run(void *) {
         g_tip = ui::popup(L"PntTip", DefWindowProcW, WS_EX_NOACTIVATE | WS_EX_TRANSPARENT);
         place();
         tray::init();
+        search::init();
         quicksettings::init();
         switcher::init();
         start::init();
@@ -780,6 +782,7 @@ void set_desktop(HWND desktop) { g_desktop = desktop; }
 HWND desktop() { return g_desktop; }
 
 RECT quick_rect() { return on_screen({Part::QuickSettings}); }
+RECT search_rect() { return on_screen({Part::Search}); }
 RECT clock_rect() { return on_screen({Part::Clock}); }
 void set_alignment(bool middle) {
     const DWORD v = middle ? 1 : 0;

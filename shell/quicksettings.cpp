@@ -155,7 +155,6 @@ static LRESULT CALLBACK quick_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             int row = (p.y - px(8)) / px(48);
             if (row == 0) ui::to_android(L"wifi", L"toggle");
             else if (row == 1) ui::to_android(L"bt", L"toggle");
-            else if (row == 2) ui::to_android(L"menu", L"");
             else if (row == 3) ui::to_android(L"menu", L"");
             refresh();
             draw_quick();
