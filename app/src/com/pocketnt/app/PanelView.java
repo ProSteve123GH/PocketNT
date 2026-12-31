@@ -108,7 +108,6 @@ final class PanelView extends View {
     void setThreeFingerMenu(boolean on) {
         threeFingerMenu = on;
     }
-    }
 
     /** When true, zoomed or scaled frames use bilinear filtering; 1:1 frames always stay crisp. */
     private boolean stretched;
