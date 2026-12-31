@@ -22,7 +22,7 @@ NTSTATUS android_ioctl(u32 code, u64 in, u32 in_len, u64 out, u32 out_len, u64& 
     if (verb == u"wifi_status") {
         std::string data;
         if (!win32k::wifi_status(data)) return 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
-        UserGuard g;
+        win32k::UserGuard g;
         if (out_len < data.size()) return st::BUFFER_TOO_SMALL;
         std::memcpy(gp<void>(out), data.data(), info = data.size());
         return st::SUCCESS;
@@ -30,7 +30,7 @@ NTSTATUS android_ioctl(u32 code, u64 in, u32 in_len, u64 out, u32 out_len, u64& 
     if (verb == u"bt_status") {
         std::string data;
         if (!win32k::bt_status(data)) return 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
-        UserGuard g;
+        win32k::UserGuard g;
         if (out_len < data.size()) return st::BUFFER_TOO_SMALL;
         std::memcpy(gp<void>(out), data.data(), info = data.size());
         return st::SUCCESS;
