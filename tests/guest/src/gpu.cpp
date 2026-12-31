@@ -156,6 +156,7 @@ static void point(Dev& v, Out&) { sample(v, DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_FI
 static void linear(Dev& v, Out&) { sample(v, DXGI_FORMAT_B8G8R8A8_UNORM, D3D11_FILTER_MIN_MAG_MIP_LINEAR, D3D11_TEXTURE_ADDRESS_MIRROR, "tex", 2.3f, -.4f); }
 static void border(Dev& v, Out&) { sample(v, DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_FILTER_MIN_MAG_MIP_POINT, D3D11_TEXTURE_ADDRESS_BORDER, "tex", 1.5f, -.25f); }
 static void srgb(Dev& v, Out&) { sample(v, DXGI_FORMAT_R8G8B8A8_UNORM_SRGB, D3D11_FILTER_MIN_MAG_MIP_POINT, D3D11_TEXTURE_ADDRESS_CLAMP, "tex", 1, 0); }
+static void four_bits(Dev& v, Out&) { sample(v, DXGI_FORMAT_B4G4R4A4_UNORM, D3D11_FILTER_MIN_MAG_MIP_POINT, D3D11_TEXTURE_ADDRESS_CLAMP, "tex", 1, 0); }
 static void load(Dev& v, Out&) { sample(v, DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_FILTER_MIN_MAG_MIP_POINT, D3D11_TEXTURE_ADDRESS_CLAMP, "load", 1, 0); }
 static void gather(Dev& v, Out&) { sample(v, DXGI_FORMAT_R8G8B8A8_UNORM, D3D11_FILTER_MIN_MAG_MIP_POINT, D3D11_TEXTURE_ADDRESS_WRAP, "gath", 1, 0); }
 static void mips(Dev& v, Out&) {
@@ -512,6 +513,50 @@ static void layered(Dev& v, Out&) {
     v.c->Draw(3, 0);
     for (UINT i = 0; i < 4; ++i) v.c->CopySubresourceRegion(v.target, 0, i % 2 * 64, i / 2 * 64, 0, t, i, 0);
 }
+// Distances that clip along slanted lines: by a vertex shader with two in one register, with eight in two, by a geometry shader and by a domain
+// shader, each in a corner. The pixel shader reads them too.
+static void clipped(Dev& v, Out&) {
+    static const char x[] = "struct D { float4 p : SV_Position; float2 d : SV_ClipDistance; }; struct E { float4 p : SV_Position; float4 a : SV_ClipDistance0, b : SV_ClipDistance1; };\n"
+        "float2 line2(float2 p) { return float2(p.x + p.y * .5 + .25, .6 - p.y + p.x * .2); } float4 at(uint i) { return float4(i == 1 ? 3 : -1, i == 2 ? 3 : -1, 0, 1); }\n"
+        "D two(uint i : SV_VertexID) { D o; o.p = at(i); o.d = line2(o.p.xy); return o; } float4 at4(uint i : SV_VertexID) : SV_Position { return at(i); }\n"
+        "E eight(uint i : SV_VertexID) { E o; o.p = at(i); o.a = float4(line2(o.p.xy).x, 0, 0, 0); o.b = float4(1, 1, 1, line2(-o.p.xy).y); return o; }\n"
+        "float4 seen(D i) : SV_Target { return float4(i.d * .4, .5, 1); } float4 seen8(E i) : SV_Target { return float4(i.a.x * .4, i.b.w * .4, .8, 1); }\n"
+        "[maxvertexcount(3)] void gs(triangle float4 i[3] : SV_Position, inout TriangleStream<D> s) { for (int k = 0; k < 3; ++k) { D o; o.p = i[k]; o.d = line2(i[k].yx); s.Append(o); } }\n"
+        "struct Q { float4 p : P; }; Q corner(uint i : SV_VertexID) { Q o; o.p = at(i); return o; }\n"
+        "struct H { float e[3] : SV_TessFactor; float i : SV_InsideTessFactor; }; H patch(InputPatch<Q, 3> p) { H h; h.e[0] = h.e[1] = h.e[2] = h.i = 3; return h; }\n"
+        "[domain(\"tri\")][partitioning(\"integer\")][outputtopology(\"triangle_cw\")][outputcontrolpoints(3)][patchconstantfunc(\"patch\")] Q hs(InputPatch<Q, 3> p, uint i : SV_OutputControlPointID) { return p[i]; }\n"
+        "[domain(\"tri\")] D ds(H h, float3 u : SV_DomainLocation, const OutputPatch<Q, 3> p) { D o; o.p = p[0].p * u.x + p[1].p * u.y + p[2].p * u.z; o.d = line2(o.p.xy * float2(-1, 1)); return o; }\n";
+    D3D11_RASTERIZER_DESC r = {D3D11_FILL_SOLID, D3D11_CULL_NONE};
+    r.DepthClipEnable = TRUE;
+    ID3D11RasterizerState* rs = 0;
+    CK(v.d->CreateRasterizerState(&r, &rs));
+    v.c->RSSetState(rs);
+    for (int i = 0; i < 4; ++i) {
+        D3D11_VIEWPORT p = {i % 2 * S / 2.f, i / 2 * S / 2.f, S / 2.f, S / 2.f, 0, 1};
+        v.c->RSSetViewports(1, &p);
+        shaders(v, x, i == 1 ? "eight" : i == 2 ? "at4" : i == 3 ? "corner" : "two", i == 1 ? "seen8" : "seen");
+        v.c->GSSetShader(i == 2 ? makeGeometry(v, x, "gs", "gs_5_0") : 0, 0, 0);
+        if (i == 3) {
+            v.c->HSSetShader(makeHull(v, x, "hs", "hs_5_0"), 0, 0), v.c->DSSetShader(makeDomain(v, x, "ds", "ds_5_0"), 0, 0);
+            v.c->IASetPrimitiveTopology(D3D11_PRIMITIVE_TOPOLOGY_3_CONTROL_POINT_PATCHLIST);
+        }
+        v.c->Draw(3, 0);
+    }
+}
+// Sixteen triangles with two distances that cull and one that clips. One with a corner on the right side stays, and stays whole.
+static void culled(Dev& v, Out&) {
+    static const char x[] = "struct D { float4 p : SV_Position; float c : SV_ClipDistance; float2 d : SV_CullDistance; float4 t : T; };\n"
+        "D many(uint i : SV_VertexID) { uint n = i / 3, k = i % 3; D o; float2 q = float2(k == 1 ? .2 : -.2, k == 2 ? .22 : -.15); o.p = float4(float2(n % 4, n / 4) * .5 - .75 + q, 0, 1);\n"
+        " o.d = float2(n >> k & 1 ? 1 : -1, n & 8 && k != 1 ? -.5 : n & 8 ? -.25 : .5); o.d.y += n == 13 ? .3 : 0; o.c = o.p.x * .3 + o.p.y + .9; o.t = float4(n / 16.0, k * .5, 1 - n / 16.0, 1); return o; }\n"
+        "float4 seen(D i) : SV_Target { return i.t * .7 + float4(i.d, 0, 0) * .2; }\n";
+    D3D11_RASTERIZER_DESC r = {D3D11_FILL_SOLID, D3D11_CULL_NONE};
+    r.DepthClipEnable = TRUE;
+    ID3D11RasterizerState* rs = 0;
+    CK(v.d->CreateRasterizerState(&r, &rs));
+    v.c->RSSetState(rs);
+    shaders(v, x, "many", "seen");
+    v.c->Draw(48, 0);
+}
 static void sum_buffer(Dev& v, ID3D11Buffer* b, Out& o, UINT words) {  // all of it in one number
     unsigned h = 2166136261u;
     for (UINT at = 0; at < words; at += 64) {
@@ -839,6 +884,31 @@ static void alpha_only(Dev& v, Out&) {  // a texture of glyphs, one of which cam
     shaders(v, "Texture2D<float4> t : register(t0); float4 x(V i) : SV_Target { float4 c = t.Load(int3(i.t * 64, 0)); return float4(c.a, 1 - c.r, 1 - c.g - c.b, 1); }", "full", "x");
     v.c->Draw(3, 0);
 }
+static void three_numbers(Dev& v, Out& o) {  // three 32-bit numbers a texel: given at first and later, copied, drawn and read back
+    static float p[64 * 64 * 3];
+    for (int i = 0; i < 64 * 64 * 3; ++i) p[i] = i * 37 % 256 / 255.f;
+    const DXGI_FORMAT f = DXGI_FORMAT_R32G32B32_FLOAT;
+    D3D11_SUBRESOURCE_DATA d = {p, 768, 0};
+    ID3D11Texture2D *t = texture(v, 64, 64, f, 1, 1, D3D11_BIND_SHADER_RESOURCE, &d), *to = texture(v, 64, 64, f, 1, 1, D3D11_BIND_SHADER_RESOURCE, 0), *back = 0;
+    if (!t || !to) return;
+    D3D11_BOX box = {5, 9, 0, 22, 40, 1};
+    v.c->UpdateSubresource(t, 0, &box, p + 64 * 60 + 30, 768, 0);
+    v.c->CopyResource(to, t);
+    srv(v, to);
+    shaders(v, kTexture, "full", "load");
+    v.c->Draw(3, 0);
+    D3D11_TEXTURE2D_DESC s = {64, 64, 1, 1, f, {1, 0}, D3D11_USAGE_STAGING, 0, D3D11_CPU_ACCESS_READ, 0};
+    CK(v.d->CreateTexture2D(&s, 0, &back));
+    v.c->CopyResource(back, to);
+    D3D11_MAPPED_SUBRESOURCE m;
+    CK(v.c->Map(back, 0, D3D11_MAP_READ, 0, &m));
+    for (int y = 0; y < 64; ++y) {
+        unsigned sum = 0;
+        for (int x = 0; x < 192; ++x) sum = sum * 31 + ((unsigned*)((u8*)m.pData + y * m.RowPitch))[x];
+        o.number(sum);
+    }
+    v.c->Unmap(back, 0);
+}
 static void deferred(Dev& v, Out&) {
     ID3D11DeviceContext* c = 0;
     CK(v.d->CreateDeferredContext(0, &c));
@@ -926,9 +996,11 @@ static const struct {
     {"BC1", blocks<DXGI_FORMAT_BC1_UNORM, 8>, 4, 0}, {"BC3", blocks<DXGI_FORMAT_BC3_UNORM, 16>, 4, 0}, {"BC5", blocks<DXGI_FORMAT_BC5_UNORM, 16>, 4, 0}, {"BC6H", blocks<DXGI_FORMAT_BC6H_UF16, 16>, 1, 0}, {"BC7", blocks<DXGI_FORMAT_BC7_UNORM, 16>, 1, 0},
     {"depth", depth, 2, 60}, {"stencil", stencil, 2, 60}, {"depth read", depth_read, 2, 60}, {"alpha", alpha, 2, 60}, {"factor", factor, 2, 60}, {"subtract", subtract, 2, 60}, {"mask", mask, 2, 60}, {"dual source", dual, 2, 0},
     {"multisample", multisample, 6, 200}, {"instances", instances, 1, 0}, {"raster", raster, 2, 60}, {"strip", strip, 2, 60}, {"geometry", geometry, 1, 60}, {"tessellation", tessellation, 4, 200},
-    {"compute", compute, 1, 0}, {"append", append, 1, 0}, {"indirect", indirect, 2, 60}, {"stream output", stream, 2, 60}, {"primitives", primitives, 2, 160}, {"layered", layered<1>, 2, 60}, {"viewports", layered<4>, 2, 60}, {"streamed", streamed, 1, 0}, {"queries", queries, 1, 0}, {"dynamic", dynamic, 1, 60}, {"copies", copies, 1, 0},
+    {"compute", compute, 1, 0}, {"append", append, 1, 0}, {"indirect", indirect, 2, 60}, {"stream output", stream, 2, 60}, {"primitives", primitives, 2, 160}, {"layered", layered<1>, 2, 60}, {"viewports", layered<4>, 2, 60}, {"clipped", clipped, 2, 160}, {"culled", culled, 2, 60}, {"streamed", streamed, 1, 0}, {"queries", queries, 1, 0}, {"dynamic", dynamic, 1, 60}, {"copies", copies, 1, 0},
     {"cube", cube, 1, 60}, {"volume", volume, 3, 0}, {"layers", layers, 1, 0}, {"targets", targets, 1, 0}, {"buffers", buffers, 1, 0}, {"large buffer", large_buffer, 1, 0}, {"arithmetic", arithmetic, 2, 40}, {"deferred", deferred, 2, 60}, {"again", again, 1, 0},
     {"passed on", passed, 1, 0}, {"cleared", cleared, 1, 0}, {"logic", logic, 0, 0}, {"no target", no_target, 1, 0}, {"vertex writes", vertex_writes, 1, 0}, {"alpha only", alpha_only, 1, 0},
+    {"four bits", four_bits, 1, 0},
+    {"three numbers", three_numbers, 1, 0},
 };
 
 static void run(Dev& v, void (*draw)(Dev&, Out&), Out& o) {

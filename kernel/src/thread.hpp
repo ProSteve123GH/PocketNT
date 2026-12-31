@@ -78,10 +78,11 @@ struct Thread : Object {
     int suspend_count = 0;
     bool ending = false;                        // another thread terminated it
     u32 ending_status = 0;
+    bool terminates = false, doomed = false;    // it is about to terminate another one, or to be terminated (NtTerminateThread, 32-bit programs)
     std::atomic<ucontext_t*> in_call{nullptr};  // of the system call it is in
     ucontext_t* halted = nullptr;               // of where it is suspended
     std::unique_ptr<Context> set_context;       // to go on with instead
-    int rings = 0;                              // how often it was asked to come out of x64 code (trap.cpp)
+    std::chrono::steady_clock::time_point rung{};  // since when it is asked to come out of x64 code (trap.cpp)
     bool started = true;                        // false until a thread created here first runs
     Context first{};                            // what it starts with
     sigjmp_buf exit_jmp;
@@ -164,6 +165,8 @@ NTSTATUS resume_thread(Thread& th, u32& previous);
 NTSTATUS thread_context(Thread& th, Context& out);
 NTSTATUS set_thread_context(Thread& th, const Context& in);
 void terminate_thread(const std::shared_ptr<Thread>& th, u32 status);
+// Another thread terminated it: its wait ends, unless it is the translator's, which must not keep its locks. wait_mutex() held.
+bool ends_in_call(const Thread& th);
 [[noreturn]] void exit_process(u32 status);
 // Child processes (nt/spawn.cpp): a handle's remote process, or null; starts a child's thread.
 std::shared_ptr<Process> remote_process(u64 handle);

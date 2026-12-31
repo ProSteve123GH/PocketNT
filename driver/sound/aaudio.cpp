@@ -52,7 +52,7 @@ AAudioStream* try_stream(bool recording, bool low_latency) {
         return nullptr;
     }
     if (!recording) {
-        AAudioStream_setBufferSizeInFrames(s, std::max(AAudioStream_getFramesPerBurst(s) * 2, static_cast<int32_t>(kPeriod * 2)));
+        AAudioStream_setBufferSizeInFrames(s, std::max(AAudioStream_getFramesPerBurst(s) * 3, static_cast<int32_t>(kPeriod * 3)));
         g_shared->latency = AAudioStream_getBufferSizeInFrames(s) + kPeriod;
     }
     return s;

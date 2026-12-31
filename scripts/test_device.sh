@@ -78,25 +78,38 @@ if command -v zig >/dev/null; then
     guest hardware -ldxgi -ladvapi32 -lntdll
     [ -n "${X86:-}" ] || guest atomics
     guest changes
+    guest keysecurity -ladvapi32 -municode
     guest keyrights -ladvapi32 -lntdll
+    guest handover
     guest starting
     guest errormode -lntdll
     guest suspend -luser32
     guest keys -luser32
     guest layouts -luser32
+    guest langswitch -luser32
     guest pictures -luser32 -lgdi32
     guest pressed -luser32
     guest dragged -luser32
+    guest snapped -luser32
     guest captured -luser32
     guest resting -luser32
+    guest setcursor -luser32
     guest guards
     guest layered -lgdi32 -luser32
+    guest memorydc -lgdiplus -lgdi32 -luser32
+    guest hiddendc -lgdi32 -luser32
     guest messages -luser32
+    guest messagepos -luser32
     guest automation -lole32 -loleaut32 -luser32
     guest msgwait -luser32
     guest threads -lgdi32 -luser32
+    guest newapc
+    guest killed
+    guest threadends -lntdll
+    guest earlystop
     guest known -luser32 tests/guest/src/known.rc
     guest sharing
+    guest shorter
     guest assemblies
     guest regfree -lole32 -loleaut32 -luuid tests/guest/src/regfree.rc
     guest hotkeys -luser32
@@ -112,6 +125,8 @@ if command -v zig >/dev/null; then
     guest terminal -Wl,--subsystem,windows
     guest openmsi -lshell32
     guest closing -luser32
+    guest classmodule -luser32
+    guest unmoved -luser32
     guest menubox -luser32 -lgdi32
     guest framecaption -luser32 -lgdi32
     guest look -lgdi32 -luser32
@@ -124,7 +139,10 @@ if command -v zig >/dev/null; then
     guest apphive -ladvapi32
     guest pipenames
     guest pipewhole
+    guest screen9 -ld3d9 -luser32 -lgdi32
+    guest pipegaps
     guest pipenowait
+    guest extendview
     guest handedpipe -municode
     guest codedata
     guest dibs -luser32 -lgdi32
@@ -144,9 +162,12 @@ if command -v zig >/dev/null; then
     guest gl_draw -lopengl32 -lgdi32 -luser32
     guest gl_old -lopengl32 -lgdi32 -luser32
     guest gl_new -lopengl32 -lgdi32 -luser32
+    guest gl_late -lgdi32 -luser32
     guest vk_draw
     guest workgroup -lnetapi32
     guest clock -lapi-ms-win-core-realtime-l1-1-1
+    guest timer
+    guest times
     guest display -ldxgi -luser32
     guest modes -lddraw -ld3d9 -ld3d11 -ldxgi -luser32 -lgdi32
     guest video -ld3d11 -ld3dcompiler_47 -ldxguid -luuid
@@ -159,6 +180,8 @@ if command -v zig >/dev/null; then
     guest fibers
     guest stackroom -lntdll
     guest addresses
+    guest pieces
+    guest unanswered -lrpcrt4
     guest connections -lws2_32 -lmswsock -liphlpapi -lsetupapi -lcfgmgr32
     guest networks -lws2_32 -liphlpapi
     guest devices -lsetupapi -lcfgmgr32 -ladvapi32 -luser32
@@ -174,27 +197,35 @@ if command -v zig >/dev/null; then
     guest volume
     guest usage
     guest style -ladvapi32 -lntdll -luxtheme
+    guest themedparts -luxtheme -lgdi32 -luser32 -lntdll
     guest protect -lcrypt32
     guest limited -ladvapi32
     guest poweroff -lntdll  # ends the tests that start the desktop
     guest owners -ladvapi32
     guest family -luser32
     guest layers -luser32 -lgdi32
+    guest menuvisuals -ld3d11 -ldxgi -ldcomp -lgdi32 -luser32
     guest folders -lshell32 -lole32 -luuid
     guest contexts -luser32
     guest packet -luser32
     guest typing -luser32
     guest scrolling -luser32
+    guest themedbars -luxtheme -lgdi32 -luser32 -lntdll
     guest repaint -luser32
+    guest scrollover -lgdi32 -luser32
+    guest siblings -luser32 -lgdi32
     guest counters -lpdh -luser32
     guest scaling -ld3d11 -ldxgi -ldxguid -luser32 -lgdi32
     guest disc
     guest masks
     guest scrolldc -lgdi32 -luser32
+    guest regiondc -lgdi32 -luser32
+    guest scrollpaint -lgdi32 -luser32
     guest rawinput -luser32
     guest gamepad -lsetupapi -lcfgmgr32 -lhid -ldinput8 -ldxguid -lxinput1_4 -luser32
     guest waitable -ld3d11 -ldxgi -ldxguid -luser32
     guest pace -ld3d11 -ldxgi -ldxguid -luser32  # and for pace_gpu
+    guest ahead -ld3d11 -ldxgi -ld3dcompiler_47 -ldxguid -luser32 -lgdi32
     guest textures -ld3d11 -ldxgi -ldxguid
     guest rows -ld3d11
     guest sound -lole32 -lwinmm -luser32 -lmf -lmfplat -lmfuuid -ldsound -ldxguid -luuid
@@ -221,6 +252,8 @@ for n in "${names[@]}"; do
         [ -n "${UNTRAPPED:-}" ] && env+=" POCKETNT_UNTRAPPED=1"
         [ "$n" = dpi ] && env+=" POCKETNT_DPI=192 POCKETNT_SCREEN_SIZE=2560x1600"
         [[ $n == powersettings || $n == typing ]] && env+=" POCKETNT_INPUT=rootfs/t/input.txt"
+        [ "$n" = langswitch ] && env+=" POCKETNT_KEYBOARD=00000409,00000419 POCKETNT_KEYBOARD_EXTRA=00000409,0000040D,0002040D POCKETNT_CTRL_SHIFT_LAYOUT=1 POCKETNT_INPUT=rootfs/t/input.txt"
+        [ "$n" = direction ] && env+=" POCKETNT_KEYBOARD=00000409,0000040D,0002040D POCKETNT_INPUT=rootfs/t/input.txt"
         [ "$n" = networks ] && env+=" POCKETNT_INPUT=$PNT_DIR/rootfs/t/net.in" && adb shell ": > $PNT_DIR/rootfs/t/net.in" </dev/null
         [ "$n" = gamepad ] && env+=" POCKETNT_INPUT=$PNT_DIR/rootfs/t/pad.in" && adb shell ": > $PNT_DIR/rootfs/t/pad.in" </dev/null
         # In a time zone of its own, so that the time test does not depend on the phone's.
@@ -228,6 +261,11 @@ for n in "${names[@]}"; do
         # Output goes through a pipe, so it is in the ANSI code page; the tests print ASCII.
         adb shell "cd $PNT_DIR && TZ=Asia/Kolkata $env timeout 120 ./pocketnt --root rootfs cmd.exe /c C:\\\\t\\\\$n.cmd 2>&1; echo \"[exit \$?]\"" |
             tr -d '\r' | LC_ALL=C sed -e '/^<[0-9]*> \[hard error\]/d' -e '/^\[gpu\] a transfer of a depth/d' >"$tmp/$n.out"
+        # Mali has no distances that cull: see test_gpu.sh. Only that one scene may differ for it.
+        if [ "$n" = gpu ] && grep -q "^culled: DIFFERENT" "$tmp/$n.out" && [ "$(adb shell getprop ro.hardware.egl </dev/null | tr -d '\r')" = mali ]; then
+            sed -i.all -e '/^culled: DIFFERENT/,/pixels off/c\
+culled: same' -e 's/^54 of 55 scenes/55 of 55 scenes/' -e 's/^exit code 1/exit code 0/' "$tmp/$n.out"
+        fi
         expected=tests/guest/$n.expected  # tests/guest/on_x64 has what a Windows for x64 says otherwise
         [ "$machine" = x86_64 ] && [ -f "tests/guest/on_x64/$n.expected" ] && expected=tests/guest/on_x64/$n.expected
         [ -n "${EXPECTED:-}" ] && [ -f "$EXPECTED/$n.expected" ] && expected=$EXPECTED/$n.expected

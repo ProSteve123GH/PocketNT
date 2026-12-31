@@ -185,6 +185,8 @@ void dispatch_syscall(u32 ssn, Call& c) {
     if (user) {
         if (c.th && !c.th->win32) win32k::thread_attach(c);
         win32k::user_lock_for(ssn);
+        // What a service draws on a window comes after a frame that was presented to it before and that the GPU still draws.
+        if (win32k::frame_coming(c, s.name)) win32k::user_unlock(), win32k::frames_shown(), win32k::user_lock_for(ssn);
     }
     if (s.fn) {
         if (g_verbose >= 2) {

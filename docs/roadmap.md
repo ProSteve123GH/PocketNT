@@ -272,7 +272,20 @@ a keyboard with all the keys of a PC, and the GPU in Task Manager.
 
 A small one: in 0.3.2 File Explorer did not open ([#691](https://github.com/everettjf/PocketNT/issues/691)).
 
-## 0.5.1: What 0.3.2 has left open
+## 0.5.1: Repairs (in work)
+
+Most of it comes from contributors: 45 pull requests, among them Edge's menus, files that kept the end of an old text, File Explorer on
+Exynos phones, keyboards of several languages, and less memory for the desktop. Our own part is a fault in pipes that made `git clone` fail,
+and full-screen games with Direct3D 9. The [changelog](../CHANGELOG.md) has them all.
+
+## 0.5.2: Direct3D 9 on the GPU, and what is still open
+
+**Direct3D 9 on the GPU.** The processor draws it now, which is right but far too slow for games: the demo of PES 2011 gets into the match at one
+frame in two seconds. The driver has to offer Windows' runtime the interface of Direct3D 9 beside that of 10 and 11.
+
+**Graphics drivers** from open pull requests, which need tests on Adreno, Mali and PowerVR: compiled shaders that are kept ([#789](https://github.com/everettjf/PocketNT/pull/789)), commands in
+batches ([#790](https://github.com/everettjf/PocketNT/pull/790)), 64-bit drivers as ARM64EC code ([#791](https://github.com/everettjf/PocketNT/pull/791)), and textures as ASTC ([#807](https://github.com/everettjf/PocketNT/pull/807)).
+
 
 **Windows:** the panels of MetaTrader's Expert Advisors ([#605](https://github.com/everettjf/PocketNT/issues/605)).
 
@@ -280,7 +293,7 @@ A small one: in 0.3.2 File Explorer did not open ([#691](https://github.com/ever
 
 - Douyin and Soda Music ([#627](https://github.com/everettjf/PocketNT/issues/627)) on phones other than ours, Argus ([#533](https://github.com/everettjf/PocketNT/issues/533)), Steam's menus and the
   border of its window ([#529](https://github.com/everettjf/PocketNT/issues/529)).
-- Two large pictures in an embedded browser, in 32-bit programs ([#610](https://github.com/everettjf/PocketNT/issues/610)); 32-bit programs that hang when they end ([#628](https://github.com/everettjf/PocketNT/issues/628)).
+- Two large pictures in an embedded browser, in 32-bit programs ([#610](https://github.com/everettjf/PocketNT/issues/610)).
 - What packers find different from Windows ([#613](https://github.com/everettjf/PocketNT/issues/613), [#433](https://github.com/everettjf/PocketNT/issues/433)), as far as it is a plain fault of ours. Protections are not worked around.
 - Office's setup that ends with 30015-11 ([#634](https://github.com/everettjf/PocketNT/issues/634), [#637](https://github.com/everettjf/PocketNT/issues/637)): the same step that stops Paint, see below.
 - Pictures in the phone's camera folder that Paint.NET does not open ([#644](https://github.com/everettjf/PocketNT/issues/644)); Kontakt's window ([#645](https://github.com/everettjf/PocketNT/issues/645)).
@@ -391,7 +404,6 @@ Apart from what the next versions are about:
   piece, and an Android process has 512 GB in all, which are divided already. Another PDF program works.
 - Programs cannot share textures with each other that they draw with Direct3D 11 on the GPU. Inside one program it works.
 - On GPUs without `VK_EXT_vertex_attribute_divisor`, an indirect draw takes new per-instance data for every instance, whatever step the program asked for.
-- A 32-bit program that ends one of its own threads by force while that computes (`TerminateThread`) can hang when it ends: the translator's lock stays taken.
 - The 32-bit Firefox ends now and then in its first start, about once in ten times in our tests. It starts the next time.
 - The only devices are the computer, its processors, the display adapter, the disk, the network, the sound and game controllers: programs that look for USB
   devices or printers find none.

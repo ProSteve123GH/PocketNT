@@ -419,6 +419,8 @@ void init_device() {
     g_decode_bptc = lacks("bptc") || missing({VK_FORMAT_BC6H_UFLOAT_BLOCK, VK_FORMAT_BC6H_SFLOAT_BLOCK, VK_FORMAT_BC7_UNORM_BLOCK, VK_FORMAT_BC7_SRGB_BLOCK}, kTexture);
     g_no_d24 = lacks("d24") || missing({VK_FORMAT_D24_UNORM_S8_UINT}, VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT);
     g_no_a8 = lacks("a8") || !m5.maintenance5 || missing({VK_FORMAT_A8_UNORM_KHR}, kTexture);
+    g_no_4444 = lacks("4444") || missing({VK_FORMAT_A4R4G4B4_UNORM_PACK16}, kTexture);
+    g_no_rgb32 = lacks("rgb32") || missing({VK_FORMAT_R32G32B32_SFLOAT, VK_FORMAT_R32G32B32_UINT, VK_FORMAT_R32G32B32_SINT}, VK_FORMAT_FEATURE_SAMPLED_IMAGE_BIT);
     if (tell && (g_decode_bc || g_decode_rgtc || g_decode_bptc))
         log("[gpu] unpacks%s%s%s itself", g_decode_bc ? " BC1-3" : "", g_decode_rgtc ? " BC4-5" : "", g_decode_bptc ? " BC6-7" : "");
     if (tell && g_no_d24) log("[gpu] depth of 24 bits is of 32");
@@ -436,7 +438,9 @@ void init_device() {
         if (o & VK_FORMAT_FEATURE_STORAGE_IMAGE_BIT) r |= Storage;
         if (d.optimalTilingFeatures & VK_FORMAT_FEATURE_DEPTH_STENCIL_ATTACHMENT_BIT) r |= Depth;
         if (p.bufferFeatures & VK_FORMAT_FEATURE_VERTEX_BUFFER_BIT) r |= Vertex;
-        if (x.block > 1 || x.view == 4) r &= Sampled | Filtered;
+        if (x.block > 1 || x.view >= 4) r &= Sampled | Filtered;
+        if (x.view >= 4) r |= NoBuffers;  // a view of a buffer cannot turn the colours
+        if (image_format(i).decode == 8) r |= g_header->formats[i - 4] & (Sampled | Filtered);
         g_header->formats[i] = r;
         if (x.block > 1 && !(r & Sampled)) log("[gpu] block format %u is missing", i);
     }
@@ -2025,7 +2029,7 @@ VkImageViewType view_type(u32 dim) {
 }
 
 VkImageView make_view(const ViewCmd& c, Image& im, u32 dimension, VkFormat* format) {
-    Format f = format_of(c.format);
+    Format f = image_format(c.format);
     VkImageViewCreateInfo i{VK_STRUCTURE_TYPE_IMAGE_VIEW_CREATE_INFO};
     i.image = im.image;
     i.viewType = view_type(dimension);
@@ -2041,6 +2045,7 @@ VkImageView make_view(const ViewCmd& c, Image& im, u32 dimension, VkFormat* form
     if (im.deep && f.view == 3) i.components = {VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ONE};
     if (f.view == 1 && c.kind == ViewKind::Texture) i.components.a = VK_COMPONENT_SWIZZLE_ONE;
     if (f.view == 4 && c.kind == ViewKind::Texture) i.components = {VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_ZERO, VK_COMPONENT_SWIZZLE_R};
+    if (f.view == 5 && c.kind == ViewKind::Texture) i.components = {VK_COMPONENT_SWIZZLE_G, VK_COMPONENT_SWIZZLE_R, VK_COMPONENT_SWIZZLE_A, VK_COMPONENT_SWIZZLE_B};
     if (im.is.dimension == 3 && c.kind != ViewKind::Target) i.viewType = VK_IMAGE_VIEW_TYPE_3D;
     bool volume = i.viewType == VK_IMAGE_VIEW_TYPE_3D;
     u32 layers = volume ? 1 : std::max(1u, c.count);
@@ -3007,10 +3012,31 @@ void upload_decoded(const TransferCmd& k, const Image& im) {
     vkCmdCopyBufferToImage(g_cmd, buffer, im.image, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
 }
 
+// Between three 32-bit numbers of the program and the four that the image has (g_no_rgb32).
+void transfer_padded(const TransferCmd& k, const Image& im, bool up) {
+    auto [buffer, p] = scratch(u64(k.w) * k.h * k.d * 16, up ? VK_BUFFER_USAGE_TRANSFER_SRC_BIT : VK_BUFFER_USAGE_TRANSFER_DST_BIT);
+    VkBufferImageCopy r = region(k, im);
+    r.bufferOffset = r.bufferRowLength = r.bufferImageHeight = 0;
+    std::vector<std::function<void()>> trash;
+    if (!up) {
+        vkCmdCopyImageToBuffer(g_cmd, im.image, VK_IMAGE_LAYOUT_GENERAL, buffer, 1, &r);
+        trash.swap(g_now->trash);  // the buffer is in it, and flush() may already start this submission anew
+        flush_and_wait();
+    }
+    auto* ours = static_cast<u8*>(p);
+    for (u32 z = 0; z < k.d; ++z)
+        for (u32 y = 0; y < k.h; ++y) {
+            u8* theirs = g_arenas[k.at.arena].map + k.at.offset + u64(z) * k.slice_pitch + u64(y) * k.row_pitch;
+            for (u32 x = 0; x < k.w; ++x, ours += 16, theirs += 12) memcpy(up ? ours : theirs, up ? theirs : ours, 12);
+        }
+    if (up) vkCmdCopyBufferToImage(g_cmd, buffer, im.image, VK_IMAGE_LAYOUT_GENERAL, 1, &r);
+    for (auto& f : trash) f();
+}
+
 void create_image(const ImageCmd& c) {
     auto im = std::make_shared<Image>();
     im->is = c;
-    im->format = format_of(c.format);
+    im->format = image_format(c.format);
     im->deep = (c.bind & 0x40) && im->format.depth;  // D3D11_BIND_DEPTH_STENCIL
     if (!im->vk()) im->deep = im->format.depth != VK_FORMAT_UNDEFINED;
     if (!im->vk()) {
@@ -3368,7 +3394,8 @@ void run(const Command* c) {
         bool up = c->op == Op::ImageUpload;
         outside();
         if (im->format.decode) {
-            if (up) upload_decoded(k, *im), g_dirty = true;
+            if (im->format.decode == 8) transfer_padded(k, *im, up), g_dirty = true;
+            else if (up) upload_decoded(k, *im), g_dirty = true;
             else log("[gpu] reading back format %u is not implemented", im->is.format);
             break;
         }

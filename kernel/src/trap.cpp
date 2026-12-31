@@ -155,16 +155,17 @@ static void* new_signal_stack() {
     return at;
 }
 
+static std::atomic<bool> g_old_signal_stack{pretend_old_linux()};  // without SS_AUTODISARM: it stays in use while a handler runs
+
 static void set_signal_stack(void* p) {
-    static std::atomic<bool> old{pretend_old_linux()};
     stack_t ss{};
     ss.ss_sp = p;
     ss.ss_size = kAltStack - kAltStackTop;
     cpu_signal_stack(p);
     ss.ss_flags = SS_AUTODISARM;
-    if (!old && sigaltstack(&ss, nullptr) == 0) return;
-    if (!old && errno != EINVAL) fatal("sigaltstack: %s", strerror(errno));
-    old = true;
+    if (!g_old_signal_stack && sigaltstack(&ss, nullptr) == 0) return;
+    if (!g_old_signal_stack && errno != EINVAL) fatal("sigaltstack: %s", strerror(errno));
+    g_old_signal_stack = true;
     ss.ss_flags = 0;
     if (set_signal_stack_old(ss) != 0) fatal("sigaltstack: %s", strerror(errno));
 }
@@ -299,14 +300,20 @@ void stop_other_threads() {
 // wait_mutex() held.
 static void update_control(Thread& th) { th.control.store(th.suspend_count > 0 || th.ending || th.set_context ? 1 : 0); }
 
+bool ends_in_call(const Thread& th) { return th.ending && !translating(th, th.in_call.load()); }
+
 // This thread is about to run its program again at uc: what others asked for happens first.
 static void obey(Thread* th, ucontext_t* uc) {
     {
         std::unique_lock lk(wait_mutex());
         cpu_going_to_translator(uc);
-        if (translating(*th, uc) && ++th->rings < (th->ending ? 80 : 500)) {  // who wants it to stop asks again soon
-            __atomic_store_n(doorbell(*th), 1, __ATOMIC_SEQ_CST);
-            return;
+        if (translating(*th, uc)) {
+            const auto now = std::chrono::steady_clock::now();
+            if (th->rung == decltype(now){}) th->rung = now;
+            if (now - th->rung < std::chrono::milliseconds(500)) {  // who wants it to stop asks again soon
+                __atomic_store_n(doorbell(*th), 1, __ATOMIC_SEQ_CST);
+                return;
+            }
         }
         th->halted = uc;
         wait_cv().notify_all();
@@ -317,7 +324,7 @@ static void obey(Thread* th, ucontext_t* uc) {
             th->set_context.reset();
         }
         if (u32* bell = doorbell(*th); bell && *bell) __atomic_store_n(bell, 0, __ATOMIC_SEQ_CST);
-        th->rings = 0;
+        th->rung = {};
         update_control(*th);
     }
     if (th->ending) exit_current_thread(th->ending_status);
@@ -325,7 +332,8 @@ static void obey(Thread* th, ucontext_t* uc) {
 
 // Until the thread is where it cannot run its program any more. wait_mutex() held; false if it did not get there.
 static bool stop_thread(Thread& th, std::unique_lock<std::mutex>& lk, int ms) {
-    for (int i = 0; i < ms; ++i) {
+    // By the clock: others that wake the waiters make each wait shorter.
+    for (const auto end = std::chrono::steady_clock::now() + std::chrono::milliseconds(ms); std::chrono::steady_clock::now() < end;) {
         // A thread that is suspended from the start has not registered a context yet.
         ucontext_t* call = th.in_call.load();
         if (th.exited || th.halted || (call && !translating(th, call)) || !th.started) return true;
@@ -348,14 +356,20 @@ NTSTATUS suspend_thread(Thread& th, u32& previous) {
     return st::SUCCESS;
 }
 
+// Nobody suspends it any more. wait_mutex() held.
+static void let_go(Thread& th) {
+    update_control(th);
+    if (u32* bell = doorbell(th); bell && !th.halted) {  // it did not get there
+        __atomic_store_n(bell, 0, __ATOMIC_SEQ_CST);
+        th.rung = {};
+    }
+    wake_waiters();
+}
+
 NTSTATUS resume_thread(Thread& th, u32& previous) {
     std::lock_guard lk(wait_mutex());
     previous = static_cast<u32>(th.suspend_count);
-    if (th.suspend_count > 0 && --th.suspend_count == 0) {
-        update_control(th);
-        if (u32* bell = doorbell(th); bell && !th.halted) __atomic_store_n(bell, 0, __ATOMIC_SEQ_CST);  // it did not get there
-        wake_waiters();
-    }
+    if (th.suspend_count > 0 && --th.suspend_count == 0) let_go(th);
     return st::SUCCESS;
 }
 
@@ -375,11 +389,7 @@ NTSTATUS thread_context(Thread& th, Context& out) {
     bool running = th.suspend_count == 0;
     if (running) ++th.suspend_count, update_control(th);
     bool ok = stop_thread(th, lk, 1000) && current_context(th, out);
-    if (running && --th.suspend_count == 0) {
-        update_control(th);
-        if (u32* bell = doorbell(th); bell && !th.halted) __atomic_store_n(bell, 0, __ATOMIC_SEQ_CST);  // it did not get there
-        wake_waiters();
-    }
+    if (running && --th.suspend_count == 0) let_go(th);
     return ok ? st::SUCCESS : st::UNSUCCESSFUL;
 }
 
@@ -405,8 +415,12 @@ void terminate_thread(const std::shared_ptr<Thread>& th, u32 status) {
     th->ending_status = status;
     update_control(*th);
     wake_waiters();
-    for (int i = 0; i < 100 && !th->exited; ++i) {
-        if (!th->in_call.load()) syscall(SYS_tkill, static_cast<pid_t>(th->tid / 8), SIGUSR1);
+    const auto began = std::chrono::steady_clock::now();
+    while (!th->exited) {
+        const auto waited = std::chrono::steady_clock::now() - began;
+        ucontext_t* call = th->in_call.load();
+        if (waited >= std::chrono::seconds(1) || (waited >= std::chrono::milliseconds(100) && call && !translating(*th, call))) break;
+        if (!call) syscall(SYS_tkill, static_cast<pid_t>(th->tid / 8), SIGUSR1);
         wait_cv().wait_for(lk, std::chrono::milliseconds(1));
     }
     if (th->exited) return;
@@ -540,6 +554,7 @@ void trap_init() {
 }
 
 void trap_thread_init(Thread* th) {
+    t_self = th;
     void* p = new_signal_stack();
     if (!p) fatal("no memory for a signal stack");
     set_signal_stack(p);
@@ -592,8 +607,6 @@ u64 next_client_id() {
 }
 
 void run_initial_thread(Thread* th, const Context& ctx) {
-    t_self = th;
-    trap_thread_init(th);
     if (sigsetjmp(th->exit_jmp, 1) == 0) {
         if (th->ending) exit_current_thread(th->ending_status);  // it never began: none of its code runs, which could take locks
         cpu_thread_init(*th);
@@ -641,6 +654,12 @@ void exit_current_thread(u32 status) {
     Thread* th = t_self;
     if (!th) exit_process(status);
     th->exit_status = status;
+    if (g_old_signal_stack) {
+        // A signal from now on would be put over the registers that in_call leads to, and others may be looking at them.
+        stack_t ss{};
+        ss.ss_flags = SS_DISABLE;
+        set_signal_stack_old(ss);
+    }
     siglongjmp(th->exit_jmp, 1);
 }
 
@@ -681,6 +700,8 @@ static void* host_thread_main(void* p) {
     *gp<u64>(th->teb + 0x48) = th->tid;   // ClientId.UniqueThread
     *gp<u64>(th->teb + 0x7E0) = th->tid;  // RealClientId.UniqueThread
     if (g_wow) for (u32 at : {0x24, 0x6B8}) *gp<u32>(th->teb + kWowTeb + at) = static_cast<u32>(th->tid);  // the same two
+    // Before anybody can find it: who stops it sends signal after signal, and Android's own stack for them has room for six.
+    trap_thread_init(th.get());
     register_thread(th);
     sem_post(&si->started);
     if (suspended) {

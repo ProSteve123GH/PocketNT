@@ -158,7 +158,8 @@ into the process of an x64 program. System DLLs run in their x64 view, whose cod
 - each thread gets a `CHPEV2_CPUAREA_INFO` and a second stack, for the translator;
 - where a thread is to go on at an x64 address, after an exception, for instance, it goes to `KiUserEmulationDispatcher`;
 - a thread in translated code is not stopped where it is: the kernel rings the translator's doorbell, and the thread stops at the
-  next x64 instruction where its registers are known;
+  next x64 instruction where its registers are known. One that another thread terminates ends there, too: the translator would wait
+  for it otherwise, or for a lock that it had;
 - the translator marks pages whose code it has translated as clean (`NtSetInformationVirtualMemory`). A write to one, by the program or by
   the kernel for it, raises an exception that the translator handles: it forgets that code, and the write is done again. Without this
   it would translate code beside data anew each time it runs;
@@ -176,7 +177,8 @@ into the process of an x64 program. System DLLs run in their x64 view, whose cod
 has both: the 32-bit side below 4 GB, the 64-bit one above, but for `xtajit.dll` at the end of the 4 GB.
 `wow64.dll` turns most system calls into those of 64 bits; what it passes on as it is, the
 kernel reads and writes in the 32-bit layout (`g_wow`): the parameters of window messages and hooks, requests to devices
-such as sockets, attributes and headers of messages between ports. The drivers for graphics and sound are also built
+such as sockets, attributes and headers of messages between ports. A thread that another one terminates is first suspended the
+way `SuspendThread` does it, outside of the translator. The drivers for graphics and sound are also built
 for x86 (`pntd3d32.dll`, `pntaudio32.dll`), as are `pntsxs32.dll` and `pntui32.dll`.
 
 **Job objects.** Processes can be put into jobs, with their limits and notifications. The limit on the
@@ -235,7 +237,8 @@ GDI. It lives in `kernel/src/win32k`.
   other threads (`message.cpp`).
 - **Painting** (`paint.cpp`, `dc.cpp`, `draw.cpp`, `gdi.cpp`). Every top-level window has a
   surface in the session that programs draw into through DCs; the kernel draws the non-client
-  area (frame, caption, menu bar, scroll bars) unless a theme does.
+  area (frame, caption, menu bar, scroll bars) unless a theme does. One without a bitmap of its own
+  (`WS_EX_NOREDIRECTIONBITMAP`) starts empty, and takes no memory before something is drawn on it.
 - **The session host** (`host.cpp`). A process without Windows code. It composes the surfaces into
   the frame buffer, takes input in, has the visual style loaded, and cleans up after processes
   that died. When the session ends it asks every program first (`WM_QUERYENDSESSION`), and waits

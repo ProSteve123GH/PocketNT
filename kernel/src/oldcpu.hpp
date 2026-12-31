@@ -26,6 +26,8 @@ unsigned long processor_features();
 // Does what the atomic instruction at pc does and goes on behind it. False: it is another instruction. The program's
 // memory is used as it is: a fault in it arrives as a signal while this runs.
 bool run_atomic(ucontext_t* uc);
+// Replaces a trapped LDAPR in-place or detours a hot LSE instruction to an LL/SC piece.
+void patch_atomic_site(u64 pc, u32 raw);
 bool atomic_only_reads(u32 instruction);
 // The same for an address that is not aligned, which processors before ARMv8.4 refuse and x64 programs count on.
 bool run_unaligned_atomic(ucontext_t* uc);

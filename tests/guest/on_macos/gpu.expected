@@ -32,6 +32,9 @@ indirect: same
 stream output: same
 primitives: same
 layered: same
+clipped: same
+culled: DIFFERENT
+    2250 pixels off, by up to 192, first 3,2: b22d96b6, not ff4c331a
 streamed: same
 queries: same
 dynamic: same
@@ -50,6 +53,8 @@ cleared: same
 logic: not at the GPU's feature level
 no target: not at the GPU's feature level
 alpha only: same
-48 of 49 scenes are the same
+four bits: same
+three numbers: same
+51 of 53 scenes are the same
 exit code 1
 [exit 0]

@@ -774,7 +774,28 @@ NTSYS(NtTerminateThread) {
     auto th = thread_of(c, h, s);
     if (!th) return s;
     if (th->remote) return st::NOT_SUPPORTED;
+    // The translator of 32-bit programs waits forever for a thread that ended in translated code, or with its lock. SuspendThread gets the
+    // thread out of there: what wow64.dll calls for that is called here first.
+    if (!kX64 && g_wow && th->started && !th->exited) {
+        static const u64 suspend = pe_export(g_ntdll.base, "RtlWow64SuspendThread");
+        {
+            // Not while that thread does the same here, nor when this one is about to be terminated: whoever is suspended before it has
+            // terminated its thread leaves that one suspended.
+            std::unique_lock lk(wait_mutex());
+            wait_cv().wait_for(lk, std::chrono::seconds(1), [&] { return !th->terminates || c.th->ending; });
+            if (c.th->ending || c.th->doomed) return st::THREAD_IS_TERMINATING;
+            c.th->terminates = th->doomed = true;
+        }
+        const u64 own = handles().insert(th, 0x1FFFFF);  // with h it does nothing if that may only terminate
+        guest_call(c, suspend, {own, 0});
+        handles().close(own);
+    }
     terminate_thread(th, status);
+    if (c.th->terminates) {
+        std::lock_guard lk(wait_mutex());
+        c.th->terminates = false;
+        wait_cv().notify_all();
+    }
     return st::SUCCESS;
 }
 

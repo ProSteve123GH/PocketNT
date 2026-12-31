@@ -31,6 +31,8 @@ indirect: same
 stream output: same
 primitives: same
 layered: same
+clipped: same
+culled: same
 streamed: same
 queries: same
 dynamic: same
@@ -49,6 +51,8 @@ cleared: same
 logic: same
 no target: same
 alpha only: same
-51 of 51 scenes are the same
+four bits: same
+three numbers: same
+55 of 55 scenes are the same
 exit code 0
 [exit 0]

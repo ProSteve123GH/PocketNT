@@ -82,7 +82,9 @@ WndClass* find_class(const Name& name, u64 hinst) {
         if (!k->global && !k->system && k->hinst == hinst) return k;
         if (k->global && !global) global = k;
         if (k->system && !system) system = k;
-        if (any_module && !k->global && !k->system && !other) other = k;
+        // AnyDesk registers with 0x404000 and makes windows with 0x400000, its module, which works on Windows. How far apart the two may be there
+        // is not known: 64 KB, on which modules start, is our choice.
+        if ((any_module || k->hinst >> 16 == hinst >> 16) && !k->global && !k->system && !other) other = k;
     }
     return other ? other : global ? global : system;
 }

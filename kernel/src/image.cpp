@@ -20,6 +20,7 @@
 #include <cstdlib>
 #include <cstring>
 
+#include "counter.hpp"
 #include "file.hpp"
 #include "log.hpp"
 #include "linux.hpp"
@@ -365,7 +366,7 @@ static Arm64Code arm64_code(const u8* image, const ImageInfo& img) {
         const u32 map = rd<u32>(image + metadata + 4), count = rd<u32>(image + metadata + 8);
         if (inside(map, u64{count} * 8))
             for (u32 i = 0; i < count; ++i)
-                if (const u32 at = rd<u32>(image + map + 8 * i); (at & 3) == 1)  // ARM64EC; the others are ARM64 and x64
+                if (const u32 at = rd<u32>(image + map + 8 * i); (at & 3) <= 1)  // ARM64 and ARM64EC; 2 is x64
                     ranges.emplace_back(at & ~3u, rd<u32>(image + map + 8 * i + 4));
         rva = rd<u32>(image + metadata + 0x40), bytes = rd<u32>(image + metadata + 0x44);
     }
@@ -432,10 +433,13 @@ static bool lay_out(const Section& sec, u8* image, std::vector<u32>& pieces) {
 #ifdef __x86_64__
     if (img.wide && upcase(sec.nt_path).ends_with(u"\\NTDLL.DLL")) keep_from_linux(image, img);
 #else
-    if (on_linux() && img.wide)
-        for (auto& sc : img.sections)
-            if (runs_code(sc) && sc.va < img.size_of_image)
-                linux_replace_counters(image + sc.va, std::min(std::max(sc.vsize, sc.raw_size), img.size_of_image - sc.va));
+    if ((on_linux() || counter_silent()) && img.wide)
+        for (auto& sc : img.sections) {
+            if (!runs_code(sc) || sc.va >= img.size_of_image) continue;
+            const u32 bytes = std::min(std::max(sc.vsize, sc.raw_size), img.size_of_image - sc.va);
+            if (on_linux()) linux_replace_counters(image + sc.va, bytes);
+            if (counter_silent()) replace_frequency_reads(image + sc.va, bytes);
+        }
     if (no_atomics() && img.wide) {
         const auto code = arm64_code(image, img);
         pieces = replace_atomics(image, img.size_of_image, code.functions, code.starts,
@@ -485,7 +489,7 @@ struct Origin {
     u32 image_size, path_len;
 };
 constexpr char kOriginMagic[8] = {'P', 'N', 'T', 'I', 'M', 'G', '0', '1'};
-constexpr char kOriginMagicPieces[8] = {'P', 'N', 'T', 'I', 'M', 'P', '0', '1'};  // made where atomics are replaced
+constexpr char kOriginMagicPieces[8] = {'P', 'N', 'T', 'I', 'M', 'P', '0', '2'};  // made where atomics are replaced
 // Where they go: above what programs usually get, and the session (win32k::g_session_base).
 constexpr u64 kSharedLow = 0x2000000000, kSharedHigh = 0x2F00000000;
 constexpr u64 kSharedLimit = 1ull << 30;  // Keep the on-disk image cache below 1 GiB.
@@ -498,6 +502,7 @@ bool origin_of(int fd, const std::string& path, Origin& o) {
     if (fstat(fd, &sb) != 0) return false;
     std::memset(&o, 0, sizeof o);
     std::memcpy(o.magic, no_atomics() ? kOriginMagicPieces : kOriginMagic, 8);
+    if (counter_silent()) o.magic[6] = 'F';  // without reads of the counter's frequency
     if (on_linux()) o.magic[7] = '2';  // without reads of the cycle counter
     o.device = sb.st_dev, o.inode = sb.st_ino, o.size = static_cast<u64>(sb.st_size);
     o.changed_s = sb.st_ctim.tv_sec, o.changed_ns = sb.st_ctim.tv_nsec;

@@ -332,7 +332,8 @@ static bool emulate_sysreg(ucontext_t* uc) {
             asm volatile("mrs %0, cntvct_el0" : "=r"(value));
             break;
         case 0x5F00:  // CNTFRQ_EL0 (S3_3_C14_C0_0)
-            asm volatile("mrs %0, cntfrq_el0" : "=r"(value));
+        case 0x4708:  // CNTKCTL_EL1 (S3_0_C14_C1_0), which stands in its place where a core does not say it (counter.hpp)
+            value = counter_frequency();
             break;
         case 0x5CE0:  // PMCR_EL0 (S3_3_C9_C12_0)
         case 0x5CE1:  // PMCNTENSET_EL0 (S3_3_C9_C12_1)
@@ -487,10 +488,15 @@ void cpu_exception(ucontext_t* uc, Fault& f) {
         Stand s;
         if (sigsetjmp(s.back, 0) == 0) {
             t_stand = &s;
+            const u32 raw = *gp<u32>(pc);
             const bool done = run_atomic(uc);
             t_stand = nullptr;
-            if (done && g_verbose >= 3) logf("[trap] an atomic instruction at %llx, from %llx", (unsigned long long)pc, (unsigned long long)uc->uc_mcontext.regs[30]);
-            if (done || emulate_sysreg(uc)) return tell_translator(uc);
+            if (done) {
+                if (uc->uc_mcontext.pc == pc + 4) patch_atomic_site(pc, raw);
+                if (g_verbose >= 3) logf("[trap] an atomic instruction at %llx, from %llx", (unsigned long long)pc, (unsigned long long)uc->uc_mcontext.regs[30]);
+                return tell_translator(uc);
+            }
+            if (emulate_sysreg(uc)) return tell_translator(uc);
         } else {
             t_stand = nullptr;
             sig = s.sig, code = s.code, addr = s.addr, stood = true;
@@ -560,7 +566,7 @@ void cpu_exception(ucontext_t* uc, Fault& f) {
                 rec.ExceptionCode = st::INTEGER_DIVIDE_BY_ZERO;
                 uc->uc_mcontext.pc += 4;
                 // Windows' own libraries divide by what they learn of the processor (#461).
-                PN_INFO("[exception] divided by zero on processor %d, whose counter has %llu Hz", sched_getcpu(), (unsigned long long)counter_frequency());
+                PN_INFO("[exception] divided by zero on processor %d, whose counter has %llu Hz", sched_getcpu(), (unsigned long long)said_frequency());
             } else if (imm == 0xF002) {
                 rec.ExceptionCode = 0xC0000420;  // STATUS_ASSERTION_FAILURE
             } else if ((g_ec || g_wow) && imm >= 0xF800 && imm <= 0xF803) {
@@ -751,7 +757,9 @@ bool translating(const Thread& th, ucontext_t* uc) {
     if (!doorbell(th) || !ec_native(uc->uc_mcontext.pc)) return false;
     auto ours = [](u64 at) { return at >= g_translator && at < g_translator_end; };
     const bool entering = uc->uc_mcontext.pc - g_ntdll.KiUserEmulationDispatcher < 0x40;
-    return *gp<u8>(*gp<u64>(th.teb + kTebChpeV2CpuAreaInfo)) || entering || ours(uc->uc_mcontext.pc) || ours(uc->uc_mcontext.regs[30]);
+    const u64 area = *gp<u64>(th.teb + kTebChpeV2CpuAreaInfo), sp = uc->uc_mcontext.sp;
+    const bool its_stack = sp >= *gp<u64>(area + 0x10) && sp < *gp<u64>(area + 8);  // in what it calls, too, such as a wait for a lock
+    return *gp<u8>(area) || entering || its_stack || ours(uc->uc_mcontext.pc) || ours(uc->uc_mcontext.regs[30]);
 }
 
 bool cpu_going_to_translator(ucontext_t* uc) {

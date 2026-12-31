@@ -50,6 +50,8 @@ enum Name : u32 {
     N_QUAD_U0, N_QUAD_V0, N_QUAD_U1, N_QUAD_V1, N_QUAD_IN_U, N_QUAD_IN_V, N_TRI_U, N_TRI_V, N_TRI_W, N_TRI_IN, N_LINE_DETAIL, N_LINE_DENSITY,
 };
 
+inline bool is_distance(u32 name) { return name == N_CLIP || name == N_CULL; }  // the next stage may read these as well
+
 enum T : u8 { F, I, U };  // how an instruction reads or writes its registers
 
 struct Index {
@@ -133,7 +135,7 @@ private:
         u32 mode = 0;         // interpolation
         struct System { u32 name, mask; };
         std::vector<System> system;
-        bool plain = false;   // it has other components too, that go from stage to stage
+        bool plain = false;   // it goes from stage to stage, too: for its other components, or as a distance
     };
     std::map<u32, Reg> in_, out_, pc_;  // pc: patch constants
     u32 in_array_ = 0, out_array_ = 0;
@@ -603,7 +605,7 @@ private:
             info_.outputs |= 1u << (i & 31);
             return r;
         }
-        bool linked = r.system.empty() || r.plain || (g_no_clip && info_.clip[i & 31]) || key_.link_all || stage_ == Stage::Hull;
+        bool linked = r.system.empty() || r.plain || key_.link_all || stage_ == Stage::Hull;
         if (linked) {
             u32 ty = type(t, 4);
             if (stage_ == Stage::Hull) ty = m_.array(ty, std::max(out_points_, 1u));
@@ -709,7 +711,7 @@ private:
                     break;
                 }
                 case N_CLIP:
-                case N_CULL: continue;  // the rasterizer has used them
+                case N_CULL: continue;  // they came with the register
                 default: fail("system value " + std::to_string(s.name) + " as an input");
                 }
                 u32 k = 0;
@@ -738,15 +740,31 @@ private:
         }
     }
 
+    // A vertex with distances has them in one block with its position, like GLSL's gl_PerVertex. As variables of their own Adreno's driver
+    // (730, 512.615) takes no notice of them, and nothing is clipped or culled.
+    u32 per_vertex_ = 0;
+    void declare_per_vertex(u32 clip, u32 cull) {
+        std::vector<u32> types{m_.f32(4)}, names{BPosition};
+        if (clip) m_.cap(32), types.push_back(m_.array(m_.f32(), clip)), names.push_back(BClipDistance);
+        if (cull) m_.cap(33), types.push_back(m_.array(m_.f32(), cull)), names.push_back(BCullDistance);
+        const u32 block = m_.own_type(OpTypeStruct, types);
+        m_.decorate(block, Block);
+        for (u32 i = 0; i < names.size(); ++i) m_.decorate_member(block, i, BuiltIn, {names[i]});
+        per_vertex_ = m_.global(Output, block);
+    }
+    u32 position() {
+        return per_vertex_ ? m_.op(OpAccessChain, m_.pointer(Output, m_.f32(4)), {per_vertex_, m_.cu(0)}) : builtin(BPosition, Output, m_.f32(4));
+    }
+
     // Copies the output registers to where Vulkan looks for them: at the end, or for each vertex emitted.
-    std::vector<u32> clip_, cull_;  // variables' sizes are known once all is declared
     void store_outputs() {
         if (stage_ == Stage::Hull) return;
         for (auto& [i, r] : out_) output(i);  // a geometry shader may emit a vertex before it has written to all of them
-        u32 clip_n = 0, cull_n = 0, clip = 0, cull = 0;
+        u32 distances[2] = {}, at[2] = {};  // how many there are that clip and that cull, and how many of them are stored
         for (auto& [i, r] : out_)
-            for (auto& s : r.system) (s.name == N_CLIP ? clip_n : s.name == N_CULL ? cull_n : clip) += s.name == N_CLIP || s.name == N_CULL ? count(s.mask) : 0;
-        clip = 0;
+            for (auto& s : r.system)
+                if (is_distance(s.name) && !(s.name == N_CLIP ? g_no_clip : g_no_cull)) distances[s.name == N_CULL] += count(s.mask);
+        if (!per_vertex_ && (distances[0] || distances[1])) declare_per_vertex(distances[0], distances[1]);
         for (auto& [i, r] : out_) {
             u32 value = 0;
             auto whole = [&] {
@@ -763,7 +781,7 @@ private:
             if (r.link && (r.link != r.var || out_array_)) m_.put(OpStore, {r.link, as(whole(), F, T(r.link_type), 4)});
             for (auto& s : r.system) {
                 switch (s.name) {
-                case N_POSITION: m_.put(OpStore, {builtin(BPosition, Output, m_.f32(4)), whole()}); break;
+                case N_POSITION: m_.put(OpStore, {position(), whole()}); break;
                 case N_LAYER:
                 case N_VIEWPORT: {
                     if (s.name == N_VIEWPORT && g_one_viewport) break;
@@ -784,13 +802,11 @@ private:
                 }
                 case N_CLIP:
                 case N_CULL: {
-                    bool is_clip = s.name == N_CLIP;
-                    if (is_clip ? g_no_clip : g_no_cull) break;
-                    m_.cap(is_clip ? 32 : 33);
-                    u32 var = builtin(is_clip ? BClipDistance : BCullDistance, Output, m_.array(m_.f32(), is_clip ? clip_n : cull_n));
-                    u32& at = is_clip ? clip : cull;
+                    const bool cull = s.name == N_CULL;
+                    if (!distances[cull]) break;
+                    const u32 member = cull && distances[0] ? 2 : 1;
                     for (u32 c = 0; c < 4; ++c)
-                        if (s.mask >> c & 1) m_.put(OpStore, {m_.op(OpAccessChain, m_.pointer(Output, m_.f32()), {var, m_.cu(at++)}), part(whole(), c, F)});
+                        if (s.mask >> c & 1) m_.put(OpStore, {m_.op(OpAccessChain, m_.pointer(Output, m_.f32()), {per_vertex_, m_.cu(member), m_.cu(at[cull]++)}), part(whole(), c, F)});
                     break;
                 }
                 case N_PRIMITIVE_ID:
@@ -1325,6 +1341,7 @@ private:
             } else if (op != DCL_INPUT && op != DCL_INPUT_PS) {
                 u32 name = code_[at_] & 0xFFFF;
                 if (!arrayed_input()) r.system.push_back({name, o.mask});
+                r.plain |= is_distance(name);
                 if (stage_ == Stage::Vertex && name != N_VERTEX_ID && name != N_INSTANCE_ID) r.system.pop_back();
             } else if (stage_ == Stage::Pixel) r.plain = true;
             if (index_in_ && !arrayed_input() && !in_array_) in_array_ = m_.global(Private, m_.array(m_.f32(4), 32));
@@ -1349,7 +1366,7 @@ private:
             if (i >= 32) fail("an output register over 31");
             bool pc = stage_ == Stage::Hull && phase_ != HS_CONTROL_POINT_PHASE;
             Reg& r = (pc ? pc_ : out_)[i];
-            if (op != DCL_OUTPUT) r.system.push_back({code_[at_] & 0xFFFF, o.mask});
+            if (op != DCL_OUTPUT) r.system.push_back({code_[at_] & 0xFFFF, o.mask}), r.plain |= is_distance(code_[at_] & 0xFFFF);
             else if (stage_ != Stage::Pixel) r.plain = true;
             if (!pc && index_out_ && !out_array_ && stage_ != Stage::Hull) out_array_ = m_.global(Private, m_.array(m_.f32(4), 32));
             break;
@@ -2428,7 +2445,7 @@ std::vector<u32> Translator::merged(Module& m, Translator& v, Translator* g, con
         body();
         // Nothing came out for this one: its primitive is a point outside of the picture.
         v.when(v.is_true(OpIEqual, g->get(g->done_), m.cu(0)), [&] {
-            m.put(OpStore, {g->builtin(BPosition, Output, m.f32(4)), m.constant(m.f32(4), {m.cf(2), m.cf(2), m.cf(2), m.cf(1)})});
+            m.put(OpStore, {g->position(), m.constant(m.f32(4), {m.cf(2), m.cf(2), m.cf(2), m.cf(1)})});
         });
     }
     v.end();
