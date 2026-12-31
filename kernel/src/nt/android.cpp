@@ -35,8 +35,22 @@ NTSTATUS android_ioctl(u32 code, u64 in, u32 in_len, u64 out, u32 out_len, u64& 
         std::memcpy(gp<void>(out), data.data(), info = data.size());
         return st::SUCCESS;
     }
+    if (verb == u"wifi_networks") {
+        std::string data;
+        if (!win32k::wifi_networks(data)) return 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
+        win32k::UserGuard g;
+        if (out_len < data.size()) { info = data.size(); return st::BUFFER_TOO_SMALL; }
+        std::memcpy(gp<void>(out), data.data(), info = data.size());
+        return st::SUCCESS;
+    }
     if (verb == u"wifi" || verb == u"bt") {
-        if (what != "on" && what != "off" && what != "toggle" && what != "settings") return st::INVALID_PARAMETER;
+        if (verb == u"wifi") {
+            if (what != "on" && what != "off" && what != "toggle" && what != "settings" && what != "scan" &&
+                what.compare(0, 8, "connect\t") != 0)
+                return st::INVALID_PARAMETER;
+        } else {
+            if (what != "on" && what != "off" && what != "toggle" && what != "settings") return st::INVALID_PARAMETER;
+        }
         const std::string prefix = (verb == u"wifi") ? "wifi " : "bt ";
         return win32k::tell_display(prefix + what) ? st::SUCCESS : 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
     }

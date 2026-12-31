@@ -529,6 +529,10 @@ final class Link {
         send("W " + line);
     }
 
+    void wifiNetworks(String line) {
+        send("V " + line);
+    }
+
     void bluetoothStatus(String line) {
         send("L " + line);
     }

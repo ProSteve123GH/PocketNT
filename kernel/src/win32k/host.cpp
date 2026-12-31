@@ -1293,6 +1293,17 @@ void take_line(std::string line, Client* from = nullptr) {
         display().ev.notify_all();
         return;
     }
+    if (line[0] == 'V' && line.size() >= 2) {
+        const char* src = line.c_str() + 2;
+        size_t len = std::strlen(src);
+        if (len > sizeof display().wifi_networks - 1) len = sizeof display().wifi_networks - 1;
+        display().wifi_networks_version.fetch_add(1, std::memory_order_release);
+        std::memcpy(display().wifi_networks, src, len);
+        display().wifi_networks[len] = '\0';
+        display().wifi_networks_version.fetch_add(1, std::memory_order_release);
+        display().ev.notify_all();
+        return;
+    }
     if (from && line[0] == 'o') {
         std::lock_guard lk(g_clients_mu);
         from->pending = line.substr(1);
@@ -1521,6 +1532,21 @@ bool wifi_status(std::string& out) {
         const size_t n = std::strlen(d.wifi);
         out.assign(d.wifi, n);
         const u32 v2 = d.wifi_version.load(std::memory_order_acquire);
+        if (v1 != v2 || (v2 & 1) != 0) continue;
+        return true;
+    }
+}
+
+bool wifi_networks(std::string& out) {
+    UserGuard g;
+    Display& d = display();
+    for (;;) {
+        const u32 v1 = d.wifi_networks_version.load(std::memory_order_acquire);
+        if (v1 == 0) return false;
+        if ((v1 & 1) != 0) continue;
+        const size_t n = std::strlen(d.wifi_networks);
+        out.assign(d.wifi_networks, n);
+        const u32 v2 = d.wifi_networks_version.load(std::memory_order_acquire);
         if (v1 != v2 || (v2 & 1) != 0) continue;
         return true;
     }

@@ -618,6 +618,8 @@ struct Display {
     char wifi[256]{};
     std::atomic<u32> bt_version{0};  // counts up when `bt` has a new cached payload from Android
     char bt[4096]{};
+    char wifi_networks[4096]{};  // cached Wi-Fi scan results from Android
+    std::atomic<u32> wifi_networks_version{0};  // counts up when `wifi_networks` has a new cached payload from Android
     DisplayRequest requests[32];
     std::atomic<u32> said{0};      // `message` is for the display
     char message[4096];

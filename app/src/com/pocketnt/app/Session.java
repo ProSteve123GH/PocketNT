@@ -15,7 +15,9 @@ import android.net.ConnectivityManager;
 import android.net.LinkProperties;
 import android.net.Network;
 import android.net.NetworkCapabilities;
+import android.net.wifi.ScanResult;
 import android.net.wifi.SupplicantState;
+import android.net.wifi.WifiConfiguration;
 import android.net.wifi.WifiInfo;
 import android.net.wifi.WifiManager;
 import android.os.Build;
@@ -240,6 +242,7 @@ final class Session implements Link.Listener {
     private boolean watchingBattery;
     private boolean watchingWifi;
     private boolean watchingBt;
+    private String lastWifiNetworks = "";
     private final BroadcastReceiver battery = new BroadcastReceiver() {
         @Override
         public void onReceive(Context context, Intent intent) {
@@ -351,6 +354,68 @@ final class Session implements Link.Listener {
         Link at = link;
         if (at == null) return;
         at.wifiStatus(buildWifiStatus());
+    }
+
+    private void pushWifiNetworks() {
+        Link at = link;
+        if (at == null) return;
+        WifiManager wm = (WifiManager) app.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
+        boolean perm;
+        if (Build.VERSION.SDK_INT >= 33) {
+            perm = app.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED;
+        } else {
+            perm = app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+        }
+        if (!perm || wm == null) {
+            lastWifiNetworks = "0";
+            at.wifiNetworks(lastWifiNetworks);
+            return;
+        }
+        List<ScanResult> results = null;
+        try {
+            results = wm.getScanResults();
+        } catch (SecurityException e) {
+            results = null;
+        }
+        List<String> entries = new ArrayList<>();
+        if (results != null) {
+            List<ScanResult> sorted = new ArrayList<>(results);
+            sorted.sort((a, b) -> Integer.compare(b.level, a.level));
+            for (ScanResult r : sorted) {
+                String ssid = r.SSID;
+                if (ssid == null) ssid = "";
+                ssid = ssid.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
+                int level = 0;
+                try { level = wm.calculateSignalLevel(r.level, 5); } catch (RuntimeException ignored) { level = 0; }
+                boolean secure = r.capabilities != null && (r.capabilities.contains("WEP") || r.capabilities.contains("PSK") || r.capabilities.contains("EAP"));
+                entries.add(ssid + "\t" + level + "\t" + (secure ? 1 : 0));
+            }
+        }
+        StringBuilder out = new StringBuilder();
+        out.append(entries.size());
+        int max = 3500;
+        int included = 0;
+        for (String e : entries) {
+            String add = "\t" + e;
+            if (out.length() + add.length() > max) break;
+            out.append(add);
+            included++;
+        }
+        // Fix count if truncated
+        if (included < entries.size()) {
+            // rebuild count
+            StringBuilder out2 = new StringBuilder();
+            out2.append(included);
+            int cnt = 0;
+            for (String e : entries) {
+                if (cnt >= included) break;
+                out2.append("\t").append(e);
+                cnt++;
+            }
+            out = out2;
+        }
+        lastWifiNetworks = out.toString();
+        at.wifiNetworks(lastWifiNetworks);
     }
 
     private String buildWifiStatus() {
@@ -840,6 +905,55 @@ final class Session implements Link.Listener {
                     Intent i = new Intent(Settings.ACTION_WIFI_SETTINGS);
                     if (from == app) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
                     try { from.startActivity(i); } catch (RuntimeException e) { Toast.makeText(app, e.getMessage(), Toast.LENGTH_LONG).show(); }
+                    return;
+                }
+                if (what.equals("scan")) {
+                    boolean ok = false;
+                    if (wm != null) {
+                        try { ok = wm.startScan(); } catch (SecurityException e) { ok = false; }
+                    }
+                    if (!ok) {
+                        // best-effort: permission or throttle; still push cached/empty after delay
+                    }
+                    final WifiManager wm2 = wm;
+                    main.postDelayed(() -> pushWifiNetworks(), 1500);
+                    return;
+                }
+                if (what.equals("list")) {
+                    pushWifiNetworks();
+                    return;
+                }
+                if (what.startsWith("connect\t")) {
+                    String ssid = what.substring("connect\t".length());
+                    ssid = ssid.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
+                    boolean perm;
+                    if (Build.VERSION.SDK_INT >= 33) {
+                        perm = app.checkSelfPermission(Manifest.permission.NEARBY_WIFI_DEVICES) == PackageManager.PERMISSION_GRANTED;
+                    } else {
+                        perm = app.checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED;
+                    }
+                    if (!perm || wm == null) {
+                        Intent i = new Intent(Settings.ACTION_WIFI_SETTINGS);
+                        if (from == app) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try { from.startActivity(i); } catch (RuntimeException e) { Toast.makeText(app, e.getMessage(), Toast.LENGTH_LONG).show(); }
+                        pushWifiStatus();
+                        return;
+                    }
+                    try {
+                        WifiConfiguration cfg = new WifiConfiguration();
+                        cfg.SSID = "\"" + ssid + "\"";
+                        cfg.allowedKeyManagement.set(WifiConfiguration.KeyMgmt.NONE);
+                        int netId = wm.addNetwork(cfg);
+                        if (netId != -1) {
+                            wm.enableNetwork(netId, true);
+                            wm.reconnect();
+                        }
+                    } catch (SecurityException e) {
+                        Intent i = new Intent(Settings.ACTION_WIFI_SETTINGS);
+                        if (from == app) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                        try { from.startActivity(i); } catch (RuntimeException ex) { Toast.makeText(app, ex.getMessage(), Toast.LENGTH_LONG).show(); }
+                    }
+                    pushWifiStatus();
                     return;
                 }
                 boolean enable;

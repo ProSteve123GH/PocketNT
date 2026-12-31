@@ -24,6 +24,7 @@ bool tell_display(const std::string& text);
 // Cached Wi-Fi / Bluetooth status payloads received from Android over the Link socket.
 // Returns true when a payload is available, copying it into `out`.
 bool wifi_status(std::string& out);
+bool wifi_networks(std::string& out);
 bool bt_status(std::string& out);
 // Ends every program and the session; the display learns whether to start it again.
 void end_session(bool restart);
