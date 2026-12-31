@@ -128,6 +128,7 @@ if command -v zig >/dev/null; then
     guest links -luser32
     guest sparse
     guest terminal -Wl,--subsystem,windows
+    guest newconsole -Wl,--subsystem,windows
     guest openmsi -lshell32
     guest closing -luser32
     guest minimized -luser32 -municode

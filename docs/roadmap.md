@@ -316,30 +316,38 @@ Older games in full screen, frames without a copy, and most of what had a known 
 - What is said for older Vulkan drivers ([#692](https://github.com/everettjf/PocketNT/issues/692), [#1021](https://github.com/everettjf/PocketNT/issues/1021), [#1035](https://github.com/everettjf/PocketNT/issues/1035)) and for games that look at the graphics card ([#827](https://github.com/everettjf/PocketNT/issues/827), [#879](https://github.com/everettjf/PocketNT/issues/879)) waits for those who have the phone or the game.
 - The rest has moved to 0.5.9.
 
-## 0.5.8: Devices and touch
+## 0.6.0: Blender, OpenGL 4.3, and what 0.5.7 left over
 
-What a phone has reaches Windows, and what one touches feels like Windows. Most of it has come as pull requests, or is well described.
+The first version of 2027. There is no 0.5.8.
 
-1. **Nothing ends the whole session.** One damaged table took all programs with it ([#1050](https://github.com/everettjf/PocketNT/issues/1050)), and one program could end the rest ([#1039](https://github.com/everettjf/PocketNT/issues/1039)). This comes first.
-2. **The camera** ([#282](https://github.com/everettjf/PocketNT/issues/282), [#965](https://github.com/everettjf/PocketNT/issues/965), [#1064](https://github.com/everettjf/PocketNT/issues/1064)): through Media Foundation for newer programs, and DirectShow for older ones such as QQ ([#980](https://github.com/everettjf/PocketNT/issues/980)).
-3. **Storage**: USB drives and the SD card as drive letters ([#453](https://github.com/everettjf/PocketNT/issues/453), [#795](https://github.com/everettjf/PocketNT/issues/795)), and network drives ([#446](https://github.com/everettjf/PocketNT/issues/446), [#929](https://github.com/everettjf/PocketNT/issues/929), [#1008](https://github.com/everettjf/PocketNT/issues/1008)).
-4. **Keyboard and touch**: with a keyboard connected, the input method has the first word ([#678](https://github.com/everettjf/PocketNT/issues/678), [#1058](https://github.com/everettjf/PocketNT/issues/1058)); touches reach programs as touches ([#698](https://github.com/everettjf/PocketNT/issues/698), [#529](https://github.com/everettjf/PocketNT/issues/529)).
-5. **The look of Windows**: the app's own keyboard, touchpad and pages in Windows' neutral dark gray instead of dark blue, a touch keyboard in that style that can be chosen instead of the phone's, the battery and the volume in the taskbar ([#968](https://github.com/everettjf/PocketNT/issues/968), [#987](https://github.com/everettjf/PocketNT/issues/987)), and programs pinned to it ([#1059](https://github.com/everettjf/PocketNT/issues/1059)).
-6. Small and ready: application hives and the identity of packages ([#1060](https://github.com/everettjf/PocketNT/issues/1060), [#1061](https://github.com/everettjf/PocketNT/issues/1061), [#1062](https://github.com/everettjf/PocketNT/issues/1062)), the menu on Linux with KDE ([#1042](https://github.com/everettjf/PocketNT/issues/1042)), .msi packages on Linux ([#1070](https://github.com/everettjf/PocketNT/issues/1070)).
+1. **OpenGL 4.3**: compute shaders, storage buffers, images that shaders write to. **Blender for ARM64**, 4.5 LTS and the latest 5, opens on both phones and turns a scene without jerks ([#713](https://github.com/everettjf/PocketNT/issues/713), [#1024](https://github.com/everettjf/PocketNT/issues/1024)).
+2. **Nothing ends the whole session.** One damaged table took all programs with it ([#1050](https://github.com/everettjf/PocketNT/issues/1050)), and one program could end the rest ([#1039](https://github.com/everettjf/PocketNT/issues/1039)).
+3. **Repairs**: Dev-C++ shows what a program prints ([#396](https://github.com/everettjf/PocketNT/issues/396)), games in full screen whose window sits beside the screen's edge, the input method with a keyboard connected ([#678](https://github.com/everettjf/PocketNT/issues/678), [#1058](https://github.com/everettjf/PocketNT/issues/1058)), the menu on Linux with KDE ([#1042](https://github.com/everettjf/PocketNT/issues/1042)).
+4. **The look of Windows**: neutral dark gray instead of dark blue, a touch keyboard in that style that can be chosen instead of the phone's, the battery and the volume in the taskbar ([#968](https://github.com/everettjf/PocketNT/issues/968), [#987](https://github.com/everettjf/PocketNT/issues/987)).
+5. Small and ready pull requests ([#1060](https://github.com/everettjf/PocketNT/issues/1060), [#1061](https://github.com/everettjf/PocketNT/issues/1061), [#1062](https://github.com/everettjf/PocketNT/issues/1062)).
 
-**Done when** a video call shows the camera's picture in two programs, a USB drive can be opened in File Explorer, and Chinese can be typed with a keyboard connected.
+**Done when** both versions of Blender can be used on the Pixel 10 Pro and the Pixel 6, and all tests pass.
 
-## 0.5.9: Vulkan, and Steam
+## 0.6.1: Devices and touch
 
-- **Vulkan for Windows programs**, on by default. The phone's GPU speaks it already, so it is the shortest way. [#717](https://github.com/everettjf/PocketNT/issues/717), [#1038](https://github.com/everettjf/PocketNT/issues/1038) wait for it, and Blender 4 and 5 for ARM64 ([#713](https://github.com/everettjf/PocketNT/issues/713)).
+- **The camera** ([#282](https://github.com/everettjf/PocketNT/issues/282), [#965](https://github.com/everettjf/PocketNT/issues/965), [#1064](https://github.com/everettjf/PocketNT/issues/1064)): through Media Foundation for newer programs, and DirectShow for older ones such as QQ ([#980](https://github.com/everettjf/PocketNT/issues/980)).
+- **Storage**: USB drives and the SD card as drive letters ([#453](https://github.com/everettjf/PocketNT/issues/453), [#795](https://github.com/everettjf/PocketNT/issues/795)), and network drives ([#446](https://github.com/everettjf/PocketNT/issues/446), [#929](https://github.com/everettjf/PocketNT/issues/929), [#1008](https://github.com/everettjf/PocketNT/issues/1008)).
+- Touches that reach programs as touches ([#698](https://github.com/everettjf/PocketNT/issues/698), [#529](https://github.com/everettjf/PocketNT/issues/529)), and programs pinned to the taskbar ([#1059](https://github.com/everettjf/PocketNT/issues/1059)).
+- .msi packages on Linux ([#1070](https://github.com/everettjf/PocketNT/issues/1070)).
+
+**Done when** a video call shows the camera's picture in two programs, and a USB drive can be opened in File Explorer.
+
+## 0.6.2: Vulkan, and Steam
+
+- **Vulkan for Windows programs**, on by default ([#717](https://github.com/everettjf/PocketNT/issues/717), [#1038](https://github.com/everettjf/PocketNT/issues/1038)).
 - **Steam** stays open and starts games ([#449](https://github.com/everettjf/PocketNT/issues/449), [#529](https://github.com/everettjf/PocketNT/issues/529)). People ask for it more than for anything else.
 - **Fewer pauses while playing**: shaders and pipelines made on several threads ([#1067](https://github.com/everettjf/PocketNT/issues/1067)), and kept between runs.
 - **For players**: a counter of frames ([#738](https://github.com/everettjf/PocketNT/issues/738)), layouts of the gamepad that can be saved ([#1010](https://github.com/everettjf/PocketNT/issues/1010)), Task Manager in front of a game in full screen ([#964](https://github.com/everettjf/PocketNT/issues/964)).
 - GPUs that end or stand still: Mali-G610 and G68 ([#404](https://github.com/everettjf/PocketNT/issues/404), [#449](https://github.com/everettjf/PocketNT/issues/449)), Adreno ([#966](https://github.com/everettjf/PocketNT/issues/966), [#405](https://github.com/everettjf/PocketNT/issues/405)). There is no such phone here, so this needs those who have one.
 
-**Done when** Blender for ARM64 opens on both phones, and one free game from Steam can be installed and played.
+**Done when** one free game from Steam can be installed and played.
 
-## 0.5.10: Programs that end
+## 0.6.3: Programs that end
 
 One program after the other, those first that several people reported, ARM64 versions before x64 ones, and x64 before 32-bit.
 
@@ -348,14 +356,11 @@ One program after the other, those first that several people reported, ARM64 ver
 - **Browsers**: Edge's sign-in and updates ([#681](https://github.com/everettjf/PocketNT/issues/681), [#992](https://github.com/everettjf/PocketNT/issues/992)), Chrome on newer Huawei phones ([#991](https://github.com/everettjf/PocketNT/issues/991)), video decoding ([#707](https://github.com/everettjf/PocketNT/issues/707)).
 - **Memory**: less of it for the desktop, and a warning before the phone stands still ([#409](https://github.com/everettjf/PocketNT/issues/409), [#517](https://github.com/everettjf/PocketNT/issues/517), [#975](https://github.com/everettjf/PocketNT/issues/975), [#1065](https://github.com/everettjf/PocketNT/issues/1065)).
 
-## 0.5.11: OpenGL 4.3 and Direct3D 12
+## 0.6.5: Direct3D 12
 
-Both build on what 0.5.9 brings.
+The first pieces: a device, and the samples of a triangle and a texture ([#235](https://github.com/everettjf/PocketNT/issues/235), [#455](https://github.com/everettjf/PocketNT/issues/455)). How far it gets is open.
 
-- **OpenGL 4.3**, with compute shaders and storage buffers, for programs that know no Vulkan ([#713](https://github.com/everettjf/PocketNT/issues/713), [#1024](https://github.com/everettjf/PocketNT/issues/1024)).
-- **Direct3D 12**, the first pieces: a device, and the samples of a triangle and a texture ([#235](https://github.com/everettjf/PocketNT/issues/235), [#455](https://github.com/everettjf/PocketNT/issues/455)). How far it gets is open.
-
-## 0.6.0: Packaged apps
+## 0.7.0: Packaged apps
 
 Settings, Paint, and apps from .msix packages ([#131](https://github.com/everettjf/PocketNT/issues/131), [#260](https://github.com/everettjf/PocketNT/issues/260), [#617](https://github.com/everettjf/PocketNT/issues/617), [#1053](https://github.com/everettjf/PocketNT/issues/1053)). This is the largest open piece, and it is not certain that it can be done. The step with Windows' licensing (see *To decide* below) has to be settled before.
 
