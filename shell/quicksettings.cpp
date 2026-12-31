@@ -273,9 +273,10 @@ static LRESULT CALLBACK quick_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
             int top = px(8);
             int row = (p.y - top) / rowH;
             if (page == 0) {
-                if (row == 0) ui::to_android(L"wifi", L"toggle");
-                else if (row == 1) ui::to_android(L"bt", L"toggle");
+                if (row == 0) { page = 1; refresh(); draw_quick(); return 0; }
+                else if (row == 1) { page = 2; refresh(); draw_quick(); }
                 else if (row == 3) ui::to_android(L"menu", L"");
+                // row == 2: no-op
             } else if (page == 1) {
                 if (row == 0) page = 0;
                 else if (row == 1) ui::to_android(L"wifi", L"toggle");
