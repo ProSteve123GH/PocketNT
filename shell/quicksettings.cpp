@@ -7,6 +7,7 @@
 
 #include <algorithm>
 #include <cstring>
+#include <cwchar>
 #include <string>
 #include <vector>
 
@@ -49,7 +50,9 @@ void refresh() {
         auto parts = split(result, L'\t');
         if (parts.size() >= 1) g_wifi_on = parts[0] == L"1";
         if (parts.size() >= 2) {
-            try { g_wifi_signal = std::stoi(parts[1]); } catch (...) { g_wifi_signal = -1; }
+            wchar_t *end = nullptr;
+            long v = std::wcstol(parts[1].c_str(), &end, 10);
+            g_wifi_signal = (end != parts[1].c_str() && *end == L'\0') ? static_cast<int>(v) : -1;
         }
         if (parts.size() >= 3) g_wifi_ssid = parts[2];
         if (parts.size() >= 4) g_wifi_perm = parts[3] == L"1";
@@ -62,7 +65,9 @@ void refresh() {
             // perm field; ignore for device count
         }
         if (parts.size() >= 3) {
-            try { g_bt_devices = std::stoi(parts[2]); } catch (...) { g_bt_devices = 0; }
+            wchar_t *end = nullptr;
+            long v = std::wcstol(parts[2].c_str(), &end, 10);
+            g_bt_devices = (end != parts[2].c_str() && *end == L'\0') ? static_cast<int>(v) : 0;
         } else {
             g_bt_devices = 0;
         }
