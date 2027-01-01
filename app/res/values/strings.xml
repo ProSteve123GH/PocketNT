@@ -352,9 +352,11 @@
     <string name="display_external_mode_off">Off</string>
     <string name="display_external_mode_mirror">Mirror (external resolution)</string>
     <string name="display_external_mode_extend">Extend (second screen)</string>
+
+    <string name="display_external_mode_transfer">Transfer (phone becomes touchpad)</string>
     <string name="display_external_mode_extend_unsupported">Extend mode needs kernel multi-monitor support and is not available yet.</string>
     <string name="display_external_mode_off_hint">External display mode is Off. Change it in Display settings.</string>
-    <string name="display_external_mode_about">Choose how Windows uses an external display: off, mirror (desktop at the external display\'s resolution, phone fits with black bars if needed), or extend as a second screen.</string>
+    <string name="display_external_mode_about">Choose how Windows uses an external display: off, mirror (desktop at the external display\'s resolution, phone fits with black bars if needed), extend as a second screen, or transfer (phone becomes a touchpad).</string>
     <string name="external_none">No external display connected.</string>
     <string name="external_pick">Choose external display</string>
     <string name="external_failed">Could not display Windows on the external screen.</string>

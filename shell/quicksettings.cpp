@@ -18,22 +18,22 @@ namespace quicksettings {
 static HWND g_quick = nullptr;
 static bool g_shown = false;
 static int page = 0;
+static int g_focus = 0;
 
 // Wi-Fi
+static bool g_wifi_status_known = false;
+static bool g_wifi_available = false;
 static bool g_wifi_on = false;
 static int g_wifi_signal = -1;
 static std::wstring g_wifi_ssid;
 static bool g_wifi_perm = false;
 
-struct WifiNetwork { std::wstring ssid; int signal; bool secure; };
-static std::vector<WifiNetwork> wifi_networks;
-
 // Bluetooth
+static bool g_bt_status_known = false;
+static bool g_bt_available = false;
 static bool g_bt_on = false;
 static int g_bt_devices = 0;
-
-struct BtDevice { std::wstring name; std::wstring mac; bool connected; };
-static std::vector<BtDevice> g_bt_list;
+static bool g_bt_perm = false;
 
 // Battery
 static bool g_battery_present = false;
@@ -60,53 +60,88 @@ static int to_int(const std::wstring &s, int fallback = 0) {
 }
 
 void refresh() {
+    // Snapshot the last known values so we can tell whether anything actually changed.
+    bool owk = g_wifi_status_known;
+    bool owav = g_wifi_available;
+    bool owon = g_wifi_on;
+    int owSig = g_wifi_signal;
+    std::wstring owSsid = g_wifi_ssid;
+    bool owPerm = g_wifi_perm;
+    bool obk = g_bt_status_known;
+    bool obav = g_bt_available;
+    bool obon = g_bt_on;
+    int obDev = g_bt_devices;
+    bool obPerm = g_bt_perm;
+    bool obatP = g_battery_present;
+    int obatPct = g_battery_percent;
+    bool obatC = g_battery_charging;
+
     std::wstring result;
+
+    // Wi-Fi
     if (ui::query_android(L"wifi_status", L"", result)) {
+        g_wifi_status_known = true;
         auto parts = split(result, L'\t');
-        if (parts.size() >= 1) g_wifi_on = parts[0] == L"1";
-        if (parts.size() >= 2) g_wifi_signal = to_int(parts[1], -1);
-        if (parts.size() >= 3) g_wifi_ssid = parts[2];
-        if (parts.size() >= 4) g_wifi_perm = parts[3] == L"1";
-        if (!g_wifi_on) { g_wifi_signal = -1; g_wifi_ssid.clear(); }
-    }
-    if (ui::query_android(L"wifi_networks", L"", result)) {
-        auto parts = split(result, L'\t');
-        wifi_networks.clear();
-        if (!parts.empty()) {
-            int count = to_int(parts[0], 0);
-            if (count < 0) count = 0;
-            size_t idx = 1;
-            for (int i = 0; i < count && idx + 2 < parts.size(); i++) {
-                WifiNetwork n;
-                n.ssid = parts[idx];
-                n.signal = to_int(parts[idx + 1], 0);
-                n.secure = parts[idx + 2] == L"1";
-                wifi_networks.push_back(n);
-                idx += 3;
-            }
+        bool on = g_wifi_on;
+        bool avail = g_wifi_available;
+        int sig = g_wifi_signal;
+        std::wstring ssid = g_wifi_ssid;
+        bool perm = g_wifi_perm;
+        if (parts.size() >= 1) {
+            if (parts[0] == L"1") { on = true; avail = true; }
+            else if (parts[0] == L"0") { on = false; avail = true; }
+            else { on = false; avail = false; }
         }
+        if (parts.size() >= 2) sig = to_int(parts[1], -1);
+        if (parts.size() >= 3) ssid = parts[2];
+        if (parts.size() >= 4) perm = parts[3] == L"1";
+        if (!avail) { on = false; sig = -1; ssid.clear(); }
+        if (!on) { sig = -1; ssid.clear(); }
+        g_wifi_on = on;
+        g_wifi_available = avail;
+        g_wifi_signal = sig;
+        g_wifi_ssid = ssid;
+        g_wifi_perm = perm;
+    } else {
+        g_wifi_status_known = false;
+        g_wifi_available = false;
+        g_wifi_on = false;
+        g_wifi_signal = -1;
+        g_wifi_ssid.clear();
+        g_wifi_perm = false;
     }
+
+    // Bluetooth
     if (ui::query_android(L"bt_status", L"", result)) {
+        g_bt_status_known = true;
         auto parts = split(result, L'\t');
-        if (parts.size() >= 1) g_bt_on = parts[0] == L"1";
-        int count = 0;
+        bool on = g_bt_on;
+        bool avail = g_bt_available;
+        bool perm = g_bt_perm;
+        int count = g_bt_devices;
+        if (parts.size() >= 1) {
+            if (parts[0] == L"1") { on = true; avail = true; }
+            else if (parts[0] == L"0") { on = false; avail = true; }
+            else { on = false; avail = false; }
+        }
+        if (parts.size() >= 2) perm = parts[1] == L"1";
         if (parts.size() >= 3) count = to_int(parts[2], 0);
         if (count < 0) count = 0;
-        g_bt_devices = g_bt_on ? count : 0;
-        g_bt_list.clear();
-        if (g_bt_on) {
-            size_t idx = 3;
-            for (int i = 0; i < count && idx + 2 < parts.size(); i++) {
-                BtDevice d;
-                d.name = parts[idx];
-                d.mac = parts[idx + 1];
-                d.connected = parts[idx + 2] == L"1";
-                g_bt_list.push_back(d);
-                idx += 3;
-            }
-        }
-        if (!g_bt_on) { g_bt_devices = 0; g_bt_list.clear(); }
+        if (!avail) { on = false; count = 0; }
+        if (!on) { count = 0; }
+        g_bt_on = on;
+        g_bt_available = avail;
+        g_bt_perm = perm;
+        g_bt_devices = on ? count : 0;
+    } else {
+        g_bt_status_known = false;
+        g_bt_available = false;
+        g_bt_on = false;
+        g_bt_perm = false;
+        g_bt_devices = 0;
     }
+
+    // Battery (local; always known when the call succeeds)
     SYSTEM_POWER_STATUS sps{};
     if (GetSystemPowerStatus(&sps)) {
         g_battery_present = (sps.BatteryFlag & 128) == 0;
@@ -114,6 +149,16 @@ void refresh() {
         else g_battery_percent = 0;
         g_battery_charging = g_battery_present && (sps.BatteryFlag & 8) != 0;
         if (sps.ACLineStatus == 1 && g_battery_present) g_battery_charging = true;
+    }
+
+    bool changed = (g_wifi_status_known != owk) || (g_wifi_available != owav) || (g_wifi_on != owon) || (g_wifi_signal != owSig) ||
+                   (g_wifi_ssid != owSsid) || (g_wifi_perm != owPerm) ||
+                   (g_bt_status_known != obk) || (g_bt_available != obav) || (g_bt_on != obon) || (g_bt_devices != obDev) || (g_bt_perm != obPerm) ||
+                   (g_battery_present != obatP) || (g_battery_percent != obatPct) || (g_battery_charging != obatC);
+
+    if (changed) {
+        if (g_shown) draw_quick();
+        taskbar::changed();
     }
 }
 
@@ -134,15 +179,36 @@ static void hide() {
     if (!g_shown) return;
     g_shown = false;
     page = 0;
+    g_focus = 0;
     if (g_quick) ShowWindow(g_quick, SW_HIDE);
+}
+
+static std::wstring wifi_status_text() {
+    if (!g_wifi_status_known) return L"Unknown";
+    if (!g_wifi_available) return L"Unavailable";
+    if (!g_wifi_on) return L"Off";
+    std::wstring base = g_wifi_ssid.empty() ? L"On" : g_wifi_ssid;
+    if (!g_wifi_perm) base += L" (limited)";
+    return base;
+}
+
+static std::wstring bt_status_text() {
+    if (!g_bt_status_known) return L"Unknown";
+    if (!g_bt_available) return L"Unavailable";
+    if (!g_bt_on) return L"Off";
+    wchar_t buf[64];
+    wsprintfW(buf, L"%d devices", g_bt_devices);
+    std::wstring result = buf;
+    if (!g_bt_perm) result += L" (limited)";
+    return result;
 }
 
 static void draw_quick() {
     if (!g_quick) return;
     int w = px(300);
     int rows_count = 4;
-    if (page == 1) rows_count = 1 + 1 + 1 + static_cast<int>(wifi_networks.size()) + 1;
-    else if (page == 2) rows_count = 1 + 1 + static_cast<int>(g_bt_list.size()) + 1;
+    if (page == 1) rows_count = 3;
+    else if (page == 2) rows_count = 3;
     int h = px(8) + rows_count * px(48) + px(8);
     Canvas c(w, h);
     c.fill({0, 0, w, h}, ui::kPanel);
@@ -159,16 +225,16 @@ static void draw_quick() {
             {L"All settings", 0xE713},
         };
         for (int i = 0; i < 4; i++) {
+            if (i == g_focus) c.fill(R(i), ui::kHover);
             RECT r = R(i);
             c.symbol(rows[i].glyph, {r.left, r.top, r.left + px(32), r.bottom}, ui::kText, 16);
             c.text(rows[i].label, {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kText, ui::font(13));
             if (i == 0) {
-                std::wstring s = g_wifi_on ? (g_wifi_ssid.empty() ? L"On" : g_wifi_ssid) : L"Off";
+                std::wstring s = wifi_status_text();
                 c.text(s.c_str(), {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kFaint, ui::font(11), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
             } else if (i == 1) {
-                wchar_t buf[64];
-                wsprintfW(buf, g_bt_on ? L"%d devices" : L"Off", g_bt_devices);
-                c.text(buf, {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kFaint, ui::font(11), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+                std::wstring s = bt_status_text();
+                c.text(s.c_str(), {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kFaint, ui::font(11), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
             } else if (i == 2 && g_battery_present) {
                 wchar_t buf[64];
                 wsprintfW(buf, L"%d%%", g_battery_percent);
@@ -178,71 +244,48 @@ static void draw_quick() {
     } else if (page == 1) {
         // title / back
         {
+            if (0 == g_focus) c.fill(R(0), ui::kHover);
             RECT r = R(0);
             c.symbol(0xE72B, {r.left, r.top, r.left + px(32), r.bottom}, ui::kText, 16);
             c.text(L"Wi-Fi", {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kText, ui::font(13));
         }
         // on/off toggle
         {
+            if (1 == g_focus) c.fill(R(1), ui::kHover);
             RECT r = R(1);
             c.symbol(wifi_glyph(), {r.left, r.top, r.left + px(32), r.bottom}, ui::kText, 16);
             c.text(L"Wi-Fi", {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kText, ui::font(13));
-            std::wstring s = g_wifi_on ? (g_wifi_ssid.empty() ? L"On" : g_wifi_ssid) : L"Off";
+            std::wstring s = wifi_status_text();
             c.text(s.c_str(), {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kFaint, ui::font(11), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-        }
-        // scan
-        {
-            RECT r = R(2);
-            c.symbol(0xE72C, {r.left, r.top, r.left + px(32), r.bottom}, ui::kText, 16);
-            c.text(L"Scan", {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kText, ui::font(13));
-        }
-        // networks
-        for (size_t i = 0; i < wifi_networks.size(); i++) {
-            RECT r = R(3 + static_cast<int>(i));
-            const WifiNetwork &net = wifi_networks[i];
-            bool connected = g_wifi_on && !g_wifi_ssid.empty() && net.ssid == g_wifi_ssid;
-            c.text(net.ssid.empty() ? L"<hidden>" : net.ssid.c_str(),
-                   {r.left + px(36), r.top, r.right - px(80), r.bottom}, ui::kText, ui::font(13), DT_VCENTER | DT_SINGLELINE);
-            wchar_t buf[32];
-            wsprintfW(buf, L"%d", net.signal);
-            c.text(buf, {r.right - px(72), r.top, r.right - px(44), r.bottom}, ui::kFaint, ui::font(11), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-            if (connected) c.symbol(0xE73E, {r.right - px(36), r.top, r.right - px(4), r.bottom}, ui::kAccent, 14);
         }
         // all settings
         {
-            int last = 3 + static_cast<int>(wifi_networks.size());
-            RECT r = R(last);
+            if (2 == g_focus) c.fill(R(2), ui::kHover);
+            RECT r = R(2);
             c.symbol(0xE713, {r.left, r.top, r.left + px(32), r.bottom}, ui::kText, 16);
             c.text(L"All settings", {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kText, ui::font(13));
         }
     } else if (page == 2) {
         // title / back
         {
+            if (0 == g_focus) c.fill(R(0), ui::kHover);
             RECT r = R(0);
             c.symbol(0xE72B, {r.left, r.top, r.left + px(32), r.bottom}, ui::kText, 16);
             c.text(L"Bluetooth", {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kText, ui::font(13));
         }
         // on/off toggle
         {
+            if (1 == g_focus) c.fill(R(1), ui::kHover);
             RECT r = R(1);
             c.symbol(bt_glyph(), {r.left, r.top, r.left + px(32), r.bottom}, ui::kText, 16);
             c.text(L"Bluetooth", {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kText, ui::font(13));
-            wchar_t buf[64];
-            wsprintfW(buf, g_bt_on ? L"%d devices" : L"Off", g_bt_devices);
-            c.text(buf, {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kFaint, ui::font(11), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-        }
-        // devices
-        for (size_t i = 0; i < g_bt_list.size(); i++) {
-            RECT r = R(2 + static_cast<int>(i));
-            const BtDevice &d = g_bt_list[i];
-            c.text(d.name.empty() ? L"Unknown" : d.name.c_str(),
-                   {r.left + px(36), r.top, r.right - px(44), r.bottom}, ui::kText, ui::font(13), DT_VCENTER | DT_SINGLELINE);
-            if (d.connected) c.symbol(0xE73E, {r.right - px(36), r.top, r.right - px(4), r.bottom}, ui::kAccent, 14);
+            std::wstring s = bt_status_text();
+            c.text(s.c_str(), {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kFaint, ui::font(11), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
         }
         // all settings
         {
-            int last = 2 + static_cast<int>(g_bt_list.size());
-            RECT r = R(last);
+            if (2 == g_focus) c.fill(R(2), ui::kHover);
+            RECT r = R(2);
             c.symbol(0xE713, {r.left, r.top, r.left + px(32), r.bottom}, ui::kText, 16);
             c.text(L"All settings", {r.left + px(36), r.top, r.right - px(8), r.bottom}, ui::kText, ui::font(13));
         }
@@ -259,48 +302,74 @@ static void draw_quick() {
     c.show(g_quick, x, y);
 }
 
+static int row_count() {
+    if (page == 0) return 4;
+    return 3;
+}
+
+static void activate(int row) {
+    if (row < 0 || row >= row_count()) {
+        // still allow out-of-range? no
+    }
+    if (page == 0) {
+        if (row == 0) { page = 1; g_focus = 0; }
+        else if (row == 1) { page = 2; g_focus = 0; }
+        else if (row == 3) ui::to_android(L"menu", L"");
+        // row 2: no-op
+    } else if (page == 1) {
+        if (row == 0) page = 0;
+        else if (row == 1) ui::to_android(L"wifi", L"toggle");
+        else if (row == 2) ui::to_android(L"wifi", L"settings");
+    } else if (page == 2) {
+        if (row == 0) page = 0;
+        else if (row == 1) ui::to_android(L"bt", L"toggle");
+        else if (row == 2) ui::to_android(L"bt", L"settings");
+    }
+    int rc = row_count();
+    if (g_focus < 0) g_focus = 0;
+    if (g_focus >= rc) g_focus = rc - 1;
+    refresh();
+    draw_quick();
+}
+
 static LRESULT CALLBACK quick_proc(HWND w, UINT msg, WPARAM wp, LPARAM lp) {
     switch (msg) {
         case WM_ACTIVATE:
             if (LOWORD(wp) == WA_INACTIVE && g_shown) hide();
             return 0;
         case WM_KEYDOWN:
-            if (wp == VK_ESCAPE) hide();
+            if (wp == VK_ESCAPE) { hide(); return 0; }
+            if (wp == VK_TAB) {
+                int rc = row_count();
+                if (GetKeyState(VK_SHIFT) < 0) g_focus = (g_focus - 1 + rc) % rc;
+                else g_focus = (g_focus + 1) % rc;
+                draw_quick();
+                return 0;
+            }
+            if (wp == VK_UP || wp == VK_LEFT) {
+                int rc = row_count();
+                g_focus = (g_focus - 1 + rc) % rc;
+                draw_quick();
+                return 0;
+            }
+            if (wp == VK_DOWN || wp == VK_RIGHT) {
+                int rc = row_count();
+                g_focus = (g_focus + 1) % rc;
+                draw_quick();
+                return 0;
+            }
+            if (wp == VK_RETURN || wp == VK_SPACE) {
+                activate(g_focus);
+                return 0;
+            }
             return 0;
         case WM_LBUTTONUP: {
             POINT p = Canvas::pointer(w, lp);
             int rowH = px(48);
             int top = px(8);
             int row = (p.y - top) / rowH;
-            if (page == 0) {
-                if (row == 0) { page = 1; refresh(); draw_quick(); return 0; }
-                else if (row == 1) { page = 2; refresh(); draw_quick(); }
-                else if (row == 3) ui::to_android(L"menu", L"");
-                // row == 2: no-op
-            } else if (page == 1) {
-                if (row == 0) page = 0;
-                else if (row == 1) ui::to_android(L"wifi", L"toggle");
-                else if (row == 2) ui::to_android(L"wifi", L"scan");
-                else if (row >= 3 && row < 3 + static_cast<int>(wifi_networks.size())) {
-                    int i = row - 3;
-                    if (i >= 0 && i < static_cast<int>(wifi_networks.size())) {
-                        std::wstring cmd = L"connect\t" + wifi_networks[i].ssid;
-                        ui::to_android(L"wifi", cmd.c_str());
-                    }
-                } else if (row == 3 + static_cast<int>(wifi_networks.size())) {
-                    ui::to_android(L"wifi", L"settings");
-                }
-            } else if (page == 2) {
-                if (row == 0) page = 0;
-                else if (row == 1) ui::to_android(L"bt", L"toggle");
-                else if (row >= 2 && row < 2 + static_cast<int>(g_bt_list.size())) {
-                    // paired device row: open Bluetooth settings for connect
-                } else if (row == 2 + static_cast<int>(g_bt_list.size())) {
-                    ui::to_android(L"bt", L"settings");
-                }
-            }
-            refresh();
-            draw_quick();
+            g_focus = row;
+            activate(row);
             return 0;
         }
         case WM_PAINT: {
@@ -326,6 +395,7 @@ void toggle() {
         hide();
     } else {
         page = 0;
+        g_focus = 0;
         refresh();
         draw_quick();
         g_shown = true;

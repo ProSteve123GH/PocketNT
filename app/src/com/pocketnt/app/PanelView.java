@@ -424,8 +424,11 @@ final class PanelView extends View {
 
     /** The pointer Windows has, drawn where it is on the desktop; our own, since a phone shows none. */
     private void drawCursor(Canvas canvas) {
+        if (!cursorKnown || cursorShape == 0) return;
         Bitmap b = shown;
-        if (!cursorKnown || b == null || dst.width() == 0 || dst.height() == 0 || cursorX < 0 || cursorY < 0 || cursorShape == 0) return;
+        if (b == null) return;
+        if (dst.width() == 0 || dst.height() == 0) return;
+        if (cursorX < 0 || cursorY < 0 || cursorX >= b.getWidth() || cursorY >= b.getHeight()) return;
         clampCursor();
         float x = dst.left + cursorX * dst.width() / b.getWidth();
         float y = dst.top + cursorY * dst.height() / b.getHeight();
@@ -1171,6 +1174,7 @@ final class PanelView extends View {
     private boolean hardwarePointer;           // a mouse or a pen points
     private int cursorShape = 1;               // Windows' IDC_* number, as the host last told
     private boolean cursorKnown;               // the pointer has been somewhere but the corner
+    private boolean cursorInViewport = true;
     private float cursorX = -1, cursorY = -1;  // in desktop pixels
     private int virtualButtons;
     private long cursorMovedAt;                // ms when a finger last moved it
@@ -1231,6 +1235,7 @@ final class PanelView extends View {
         if ((mouseMode || hasPointerCapture()) && (mouseTouching || mDoing != M_NONE || SystemClock.uptimeMillis() - lastLocalCursor < 120)) return;
         cursorX = x;
         cursorY = y;
+        cursorInViewport = (shown == null || (x >= 0 && y >= 0 && x < shown.getWidth() && y < shown.getHeight()));
         clampCursor();
         if (ownPointer()) invalidate();
     }
@@ -1253,10 +1258,9 @@ final class PanelView extends View {
 
     /** A mouse that goes on at the left or the upper edge gets here with less than 0: that is the edge, not a pointer nobody knows. */
     private void clampCursor() {
-        Bitmap b = shown;
-        if (b == null || !cursorKnown) return;
-        cursorX = Math.max(0, Math.min(b.getWidth() - 1, cursorX));
-        cursorY = Math.max(0, Math.min(b.getHeight() - 1, cursorY));
+        if (!cursorKnown) return;
+        cursorX = Math.max(0, cursorX);
+        cursorY = Math.max(0, cursorY);
         if (cursorClip == null || cursorClip.isEmpty()) return;
         cursorX = Math.max(cursorClip.left, Math.min(cursorClip.right - 1, cursorX));
         cursorY = Math.max(cursorClip.top, Math.min(cursorClip.bottom - 1, cursorY));
@@ -1272,6 +1276,8 @@ final class PanelView extends View {
 
     private void sendCursor() {
         if (link == null || cursorX < 0 || cursorY < 0) return;
+        Bitmap b = shown;
+        if (b != null && (cursorX >= b.getWidth() || cursorY >= b.getHeight())) return;
         link.pointer(Math.round(cursorX), Math.round(cursorY), virtualButtons);
         lastLocalCursor = SystemClock.uptimeMillis();
         syncExternalCursor();

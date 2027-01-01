@@ -57,6 +57,7 @@ final class ExternalOutput {
     static final int MODE_OFF = 0;
     static final int MODE_MIRROR = 1;
     static final int MODE_EXTEND = 2;
+    static final int MODE_TRANSFER = 3;
     private static final int MAX_DIM = 3840;
     private static final int MIN_W = 320, MIN_H = 240;
 
@@ -82,6 +83,7 @@ final class ExternalOutput {
     // Shared cursor & composing state drawn on the external display
     private float cursorX = -1, cursorY = -1;
     private boolean cursorKnown;
+    private boolean cursorInViewport = true;
     private int cursorShape = 1;
     private int cursorButtons;
     private long clickPulseUntil;
@@ -166,6 +168,10 @@ final class ExternalOutput {
     }
 
     static boolean isExtendSupported() {
+        return true;
+    }
+
+    static boolean isTransferSupported() {
         return true;
     }
 
@@ -387,7 +393,7 @@ final class ExternalOutput {
             if (changed) notifyListener();
             return;
         }
-        if (m != MODE_MIRROR) return;
+        if (m != MODE_MIRROR && m != MODE_TRANSFER) return;
         int w = view != null && view.getWidth() > 0 ? view.getWidth() : rawWidth;
         int h = view != null && view.getHeight() > 0 ? view.getHeight() : rawHeight;
         if (w <= 0 || h <= 0) return;
@@ -483,11 +489,19 @@ final class ExternalOutput {
         main.post(() -> {
             if (x != 0 || y != 0) cursorKnown = true;
             if (SystemClock.uptimeMillis() - lastLocalMove < 120) return;
-            cursorX = x;
-            cursorY = y;
+            ExternalDisplayView v = view;
+            int originX = extendOriginX;
+            int originY = 0;
+            Bitmap sh = v != null ? v.shown : null;
+            int vpW = (sh != null ? sh.getWidth() : (rawWidth > 0 ? rawWidth : 1));
+            int vpH = (sh != null ? sh.getHeight() : (rawHeight > 0 ? rawHeight : 1));
+            cursorInViewport = x >= originX && y >= originY && x < originX + vpW && y < originY + vpH;
+            int localX = x - originX;
+            int localY = y - originY;
+            cursorX = localX;
+            cursorY = localY;
             cursorButtons = buttons;
             clampCursor();
-            ExternalDisplayView v = view;
             if (v != null) v.invalidate();
         });
     }
@@ -502,6 +516,7 @@ final class ExternalOutput {
         cursorButtons = buttons;
         clickPulseUntil = pulseUntil;
         lastLocalMove = SystemClock.uptimeMillis();
+        cursorInViewport = true;
         clampCursor();
         ExternalDisplayView v = view;
         if (v != null) v.invalidate();
@@ -634,6 +649,7 @@ final class ExternalOutput {
 
         void setExtendOrigin(int x) {
             extendOriginX = x;
+            if (x == 0) cursorInViewport = true;
         }
 
         void show(Bitmap b) {
@@ -689,6 +705,7 @@ final class ExternalOutput {
 
         private void drawCursor(Canvas canvas, Bitmap b) {
             if (!cursorKnown || cursorX < 0 || cursorY < 0 || cursorShape == 0) return;
+            if (!cursorInViewport) return;
             clampCursor();
             float x = dst.left + cursorX * dst.width() / b.getWidth();
             float y = dst.top + cursorY * dst.height() / b.getHeight();
@@ -762,6 +779,7 @@ final class ExternalOutput {
             cursorY = dy;
             cursorKnown = true;
             cursorButtons = buttons;
+            cursorInViewport = true;
             lastLocalMove = SystemClock.uptimeMillis();
             clampCursor();
             link.pointer(Math.round(cursorX) + extendOriginX, Math.round(cursorY), buttons);
@@ -798,6 +816,7 @@ final class ExternalOutput {
             cursorX += dx;
             cursorY += dy;
             cursorButtons = buttonsOf(e);
+            cursorInViewport = true;
             clampCursor();
             movedX += dx;
             movedY += dy;

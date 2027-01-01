@@ -420,7 +420,19 @@ final class Session implements Link.Listener {
 
     private String buildWifiStatus() {
         WifiManager wm = (WifiManager) app.getApplicationContext().getSystemService(Context.WIFI_SERVICE);
-        boolean on = wm != null && wm.isWifiEnabled();
+        String state;
+        boolean on = false;
+        if (wm == null) {
+            state = "u";
+        } else {
+            try {
+                on = wm.isWifiEnabled();
+                state = on ? "1" : "0";
+            } catch (RuntimeException e) {
+                state = "u";
+                on = false;
+            }
+        }
         // permission for SSID
         boolean perm;
         if (Build.VERSION.SDK_INT >= 33) {
@@ -460,6 +472,7 @@ final class Session implements Link.Listener {
                 quality = -1;
             }
         }
+        if (state.equals("u")) connected = false;
         if (!perm) ssid = "";
         if (!connected) quality = -1;
         // inet capability
@@ -473,7 +486,7 @@ final class Session implements Link.Listener {
         }
         // If not connected, SSID should be empty
         if (!connected) ssid = "";
-        return (on ? 1 : 0) + "\t" + quality + "\t" + ssid + "\t" + (perm ? 1 : 0) + "\t" + (inet ? 1 : 0);
+        return state + "\t" + quality + "\t" + ssid + "\t" + (perm ? 1 : 0) + "\t" + (inet ? 1 : 0);
     }
 
     private void pushBluetoothStatus() {
@@ -483,16 +496,38 @@ final class Session implements Link.Listener {
     }
 
     private String buildBluetoothStatus() {
-        BluetoothAdapter adapter = BluetoothAdapter.getDefaultAdapter();
-        boolean on = adapter != null && adapter.isEnabled();
+        BluetoothAdapter adapter = null;
+        try {
+            adapter = BluetoothAdapter.getDefaultAdapter();
+        } catch (RuntimeException e) {
+            adapter = null;
+        }
         boolean perm;
         if (Build.VERSION.SDK_INT >= 31) {
             perm = app.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) == PackageManager.PERMISSION_GRANTED;
         } else {
             perm = true;
         }
-        int count = 0;
-        // placeholder count filled later
+        String state;
+        boolean on = false;
+        if (adapter == null) {
+            state = "u";
+            perm = false;
+            on = false;
+        } else if (Build.VERSION.SDK_INT >= 31 && !perm) {
+            state = "u";
+            perm = false;
+            on = false;
+        } else {
+            try {
+                on = adapter.isEnabled();
+                state = on ? "1" : "0";
+            } catch (RuntimeException e) {
+                state = "u";
+                perm = false;
+                on = false;
+            }
+        }
         List<String> devices = new ArrayList<>();
         if (adapter != null && on && perm) {
             try {
@@ -502,18 +537,18 @@ final class Session implements Link.Listener {
                     for (BluetoothDevice d : bonded) {
                         if (n >= 16) break;
                         String name = "";
-                        try { name = d.getName(); } catch (SecurityException ignored) { name = ""; }
+                        try { name = d.getName(); } catch (SecurityException ignored) { name = ""; } catch (RuntimeException ignored) { name = ""; }
                         if (name == null) name = "";
                         name = name.replace('\t', ' ').replace('\n', ' ').replace('\r', ' ');
                         String mac = "";
-                        try { mac = d.getAddress(); } catch (SecurityException ignored) { mac = ""; }
+                        try { mac = d.getAddress(); } catch (SecurityException ignored) { mac = ""; } catch (RuntimeException ignored) { mac = ""; }
                         if (mac == null) mac = "";
                         mac = mac.replace(":", "").replace("-", "");
                         boolean connected = false;
                         try {
                             BluetoothManager bm = app.getSystemService(BluetoothManager.class);
-                            connected = bm != null && bm.getConnectionState(d, BluetoothProfile.GATT) == BluetoothProfile.STATE_CONNECTED;
-                        } catch (SecurityException ignored) {
+                            if (bm != null) connected = bm.getConnectionState(d, BluetoothProfile.GATT) == BluetoothProfile.STATE_CONNECTED;
+                        } catch (RuntimeException ignored) {
                             connected = false;
                         }
                         String entry = name + "\t" + mac + "\t" + (connected ? 1 : 0);
@@ -525,12 +560,14 @@ final class Session implements Link.Listener {
                 }
             } catch (SecurityException e) {
                 perm = false;
+            } catch (RuntimeException e) {
+                // ignore; leave devices empty
             }
         }
-        count = devices.size();
+        int count = devices.size();
         // rebuild with count
         StringBuilder out = new StringBuilder();
-        out.append(on ? 1 : 0).append('\t').append(perm ? 1 : 0).append('\t').append(count);
+        out.append(state).append('\t').append(perm ? 1 : 0).append('\t').append(count);
         for (String e : devices) {
             out.append('\t').append(e);
         }
@@ -541,7 +578,7 @@ final class Session implements Link.Listener {
                 count--;
                 // rebuild
                 StringBuilder o2 = new StringBuilder();
-                o2.append(on ? 1 : 0).append('\t').append(perm ? 1 : 0).append('\t').append(count);
+                o2.append(state).append('\t').append(perm ? 1 : 0).append('\t').append(count);
                 for (int i = 0; i < count; i++) o2.append('\t').append(devices.get(i));
                 result = o2.toString();
                 devices = new ArrayList<>(devices.subList(0, count));
@@ -549,7 +586,7 @@ final class Session implements Link.Listener {
         }
         if (!perm) {
             // perm=0 with empty devices
-            result = (on ? 1 : 0) + "\t0\t0";
+            result = state + "\t0\t0";
         }
         return result;
     }
@@ -983,6 +1020,16 @@ final class Session implements Link.Listener {
                     try { from.startActivity(i); } catch (RuntimeException e) { Toast.makeText(app, e.getMessage(), Toast.LENGTH_LONG).show(); }
                     return;
                 }
+                // Permission is never requested on startup; only an explicit toggle may need it.
+                // If it is missing, fall back to Android Settings instead of prompting/crashing.
+                if (Build.VERSION.SDK_INT >= 31
+                        && app.checkSelfPermission(Manifest.permission.BLUETOOTH_CONNECT) != PackageManager.PERMISSION_GRANTED) {
+                    Intent i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
+                    if (from == app) i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+                    try { from.startActivity(i); } catch (RuntimeException e) { Toast.makeText(app, e.getMessage(), Toast.LENGTH_LONG).show(); }
+                    pushBluetoothStatus();
+                    return;
+                }
                 boolean enable;
                 if (what.equals("on")) enable = true;
                 else if (what.equals("off")) enable = false;
@@ -992,7 +1039,7 @@ final class Session implements Link.Listener {
                 if (adapter != null) {
                     try {
                         ok = enable ? adapter.enable() : adapter.disable();
-                    } catch (SecurityException e) { ok = false; }
+                    } catch (RuntimeException e) { ok = false; }
                 }
                 if (!ok) {
                     Intent i = new Intent(Settings.ACTION_BLUETOOTH_SETTINGS);
