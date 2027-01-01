@@ -59,6 +59,8 @@ static int to_int(const std::wstring &s, int fallback = 0) {
     return static_cast<int>(v);
 }
 
+static void draw_quick();
+
 void refresh() {
     // Snapshot the last known values so we can tell whether anything actually changed.
     bool owk = g_wifi_status_known;
