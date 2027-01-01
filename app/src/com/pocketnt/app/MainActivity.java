@@ -47,7 +47,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 /** The Windows desktop, and before there is one, its setup. */
-public final class MainActivity extends PanelActivity {
+public final class MainActivity extends PanelActivity implements ExternalOutput.Listener {
     private Setup setup;
     private volatile StartView start;  // over everything while the app starts
     private long firstFrame;
@@ -60,6 +60,7 @@ public final class MainActivity extends PanelActivity {
         turn();
         boolean fresh = state == null && !session.running();
         session.attach(this);
+        session.external().setListener(this);
         pretend(getIntent());
         // `adb shell am start -S -n com.pocketnt.app/.MainActivity --ez import true`
         // (re)imports a pushed rootfs.tar, replacing an installed root.
@@ -256,6 +257,19 @@ public final class MainActivity extends PanelActivity {
     @Override
     protected void onSwitchDisplayPressed() {
         session.external().toggle(this);
+    }
+
+    @Override
+    public void onExternalChanged(boolean active, String displayName, int w, int h) {
+        onExternalOutputChanged(active, displayName, w, h);
+    }
+
+    @Override
+    public void onExternalTextFocus() {
+        if (panel != null) {
+            panel.externalTextFocusRequested = true;
+            panel.requestKeyboardMatch();
+        }
     }
 
     void onExternalOutputChanged(boolean active, String displayName, int w, int h) {

@@ -1807,6 +1807,7 @@ final class PanelView extends View {
     }
 
     private boolean byItself;  // it came up for a text field, and goes with it
+    boolean externalTextFocusRequested;
     private boolean onlyAsked;
     private final Runnable matchKeyboard = this::matchKeyboard;
     private IntUnaryOperator onKeyboard = h -> 0;
@@ -1833,6 +1834,10 @@ final class PanelView extends View {
         showKeyboard(!keyboardWanted);
     }
 
+    public void requestKeyboardMatch() {
+        post(this::matchKeyboard);
+    }
+
     void showKeyboard(boolean show) {
         InputMethodManager imm = getContext().getSystemService(InputMethodManager.class);
         keyboardWanted = show;
@@ -1847,6 +1852,12 @@ final class PanelView extends View {
 
     /** The keyboard comes up when the user has touched a text field, and goes when it loses the caret. */
     private void matchKeyboard() {
+        if (externalTextFocusRequested) {
+            byItself = true;
+            showKeyboard(true);
+            externalTextFocusRequested = false;
+            return;
+        }
         Configuration c = getResources().getConfiguration();
         boolean keys = c.keyboard == Configuration.KEYBOARD_QWERTY && c.hardKeyboardHidden == Configuration.HARDKEYBOARDHIDDEN_NO;
         composeKeys(keys && !externalTouchpad && !keysForWindows && !caret.isEmpty() && composes());

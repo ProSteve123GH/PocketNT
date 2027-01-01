@@ -63,6 +63,9 @@ final class ExternalOutput {
 
     interface Listener {
         void onExternalChanged(boolean active, String displayName, int width, int height);
+
+        default void onExternalTextFocus() {
+        }
     }
 
     private final Context app;
@@ -89,6 +92,7 @@ final class ExternalOutput {
     private long clickPulseUntil;
     private Rect cursorClip;
     private final Rect caret = new Rect();
+    volatile boolean externalTextFocusRequested;
     private String composing = "";
 
     private Listener listener;
@@ -135,6 +139,12 @@ final class ExternalOutput {
 
     void setListener(Listener l) {
         this.listener = l;
+    }
+
+    public boolean consumeExternalTextFocusRequest() {
+        boolean v = externalTextFocusRequested;
+        externalTextFocusRequested = false;
+        return v;
     }
 
     static boolean isAutoEnabled(Context ctx) {
@@ -761,6 +771,17 @@ final class ExternalOutput {
             if (action == MotionEvent.ACTION_DOWN) {
                 requestFocus();
                 link.focus();
+                if (!caret.isEmpty() && b != null && dst.width() > 0 && dst.height() > 0) {
+                    float lx = (e.getX() - dst.left) * b.getWidth() / dst.width();
+                    float ly = (e.getY() - dst.top) * b.getHeight() / dst.height();
+                    int gx = Math.round(lx) + extendOriginX;
+                    int gy = Math.round(ly);
+                    if (caret.contains(gx, gy)) {
+                        externalTextFocusRequested = true;
+                        Listener l = ExternalOutput.this.listener;
+                        if (l != null) l.onExternalTextFocus();
+                    }
+                }
             }
             if (action == MotionEvent.ACTION_SCROLL) {
                 wheelUp += Math.max(-1, Math.min(1, e.getAxisValue(MotionEvent.AXIS_VSCROLL))) * 120;
