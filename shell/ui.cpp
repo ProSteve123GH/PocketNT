@@ -44,7 +44,7 @@ void load_theme() {
         kActive = RGB(212, 212, 212), kField = RGB(255, 255, 255), kText = RGB(27, 27, 27);
         kFaint = RGB(96, 96, 96), kAccent = RGB(0, 103, 192), kAlert = RGB(255, 208, 160);
     } else {
-        kBar = RGB(28, 28, 28), kPanel = RGB(36, 36, 36), kBorder = RGB(66, 66, 66), kHover = RGB(56, 56, 56);
+        kBar = RGB(31, 31, 31), kPanel = RGB(43, 43, 43), kBorder = RGB(66, 66, 66), kHover = RGB(56, 56, 56);
         kActive = RGB(66, 66, 66), kField = RGB(28, 28, 28), kText = RGB(242, 242, 242);
         kFaint = RGB(160, 160, 160), kAccent = RGB(76, 194, 255), kAlert = RGB(120, 66, 24);
     }

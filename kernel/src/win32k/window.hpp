@@ -631,6 +631,8 @@ struct Display {
     char wifi[256]{};
     std::atomic<u32> bt_version{0};  // counts up when `bt` has a new cached payload from Android
     char bt[4096]{};
+    Rect monitor_rect[2]{};
+    u32 monitor_count_active = 1;
     char wifi_networks[4096]{};  // cached Wi-Fi scan results from Android
     std::atomic<u32> wifi_networks_version{0};  // counts up when `wifi_networks` has a new cached payload from Android
     DisplayRequest requests[32];

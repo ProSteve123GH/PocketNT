@@ -924,6 +924,10 @@ final class Session implements Link.Listener {
                 if (desktop != null) desktop.matchHandle();
                 return;
             }
+            if (verb.equals("settings")) {
+                session.link().start("pntshell.exe settings");
+                return;
+            }
             if (verb.equals("x86")) {
                 if (front != null) front.wrongProcessor(what);
                 return;

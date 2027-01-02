@@ -270,6 +270,7 @@ final class Kernel {
         pb.environment().put("POCKETNT_PRIVATE_GROUP", "1");
         pb.environment().put("POCKETNT_DPI", String.valueOf(dpi));
         pb.environment().put("POCKETNT_HZ", String.valueOf(Refresh.rate(ctx)));
+        if (ExternalOutput.mode(ctx) == ExternalOutput.MODE_EXTEND) pb.environment().put("POCKETNT_MONITORS", "2");
         pb.environment().put("POCKETNT_LOG_LIMIT", "2000000");
         pb.environment().put("POCKETNT_CRASHES", crashes().getAbsolutePath());
         pb.environment().put("POCKETNT_VERSION", Updates.version(ctx));

@@ -211,9 +211,26 @@ u64 monitor_at(u32 i) {
 void screen_in_monitor() {
     the_monitor();
     Shared& s = shared();
-    const u64 m = *gp<u64>(s.disp_info + 8);
-    *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = static_cast<u16>(system_dpi());
-    for (u64 at : {m + 0x1c, s.disp_info + 0x18}) *gp<Rect>(at) = Rect{0, 0, screen_w(), screen_h()};
+    Display& d = display();
+    const i32 sw = screen_w(), sh = screen_h();
+    const Rect primary{0, 0, sw, sh};
+    const u16 dpi = static_cast<u16>(system_dpi());
+    for (u32 i = 0; i < s.monitor_count && i < 2; ++i) {
+        u64 m = s.monitors[i];
+        if (!m) continue;
+        Rect r = primary;
+        if (i < d.monitor_count_active) {
+            Rect mr = d.monitor_rect[i];
+            if (mr.right > mr.left && mr.bottom > mr.top) r = mr;
+        }
+        *gp<Rect>(m + 0x1c) = r;
+        if (i == 0) {
+            *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = dpi;
+        }
+    }
+    *gp<Rect>(s.disp_info + 0x18) = primary;
+    const u64 pm = *gp<u64>(s.disp_info + 8);
+    if (pm) *gp<u16>(pm + 0x3c) = *gp<u16>(pm + 0x3e) = dpi;
 }
 
 Rect& work_area() {
@@ -223,10 +240,17 @@ Rect& work_area() {
 
 // NtUserGetHDevName(hmonitor, WCHAR[32])
 NTSYS(NtUserGetHDevName) {
-    static const char16_t name[] = u"\\\\.\\DISPLAY1";
-    if (c.arg(0) != the_monitor() || !c.arg(1)) return 0;
-    std::memcpy(gp<void>(c.arg(1)), name, sizeof name);
-    return 1;
+    if (c.arg(0) == monitor_at(0) && c.arg(1)) {
+        static const char16_t name[] = u"\\\\.\\DISPLAY1\\Monitor0";
+        std::memcpy(gp<void>(c.arg(1)), name, sizeof name);
+        return 1;
+    }
+    if (monitor_count() >= 2 && c.arg(0) == monitor_at(1) && c.arg(1)) {
+        static const char16_t name[] = u"\\\\.\\DISPLAY1\\Monitor1";
+        std::memcpy(gp<void>(c.arg(1)), name, sizeof name);
+        return 1;
+    }
+    return 0;
 }
 
 NTSTATUS user_connect(u64 info, u32 size) {

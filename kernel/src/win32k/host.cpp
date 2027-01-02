@@ -1010,7 +1010,37 @@ void arrange(std::vector<std::shared_ptr<Client>>& all) {
         sw = std::max(sw, c->mon_x + c->w);
         sh = std::max(sh, c->mon_y + c->h);
     }
+    {
+        Display& disp = display();
+        for (int mi = 0; mi < 2; ++mi) disp.monitor_rect[mi] = Rect{};
+        disp.monitor_count_active = 1;
+        bool has[2] = {false, false};
+        u32 maxid = 0;
+        bool any = false;
+        for (auto& c : all) {
+            if (!c->known || c->view) continue;
+            if (c->hidden || c->w <= 0) continue;
+            int id = c->mon_id;
+            if (id != 0 && id != 1) continue;
+            Rect r{c->mon_x, c->mon_y, c->mon_x + c->w, c->mon_y + c->h};
+            Rect& cur = disp.monitor_rect[id];
+            if (!has[id]) {
+                cur = r;
+                has[id] = true;
+            } else {
+                if (r.left < cur.left) cur.left = r.left;
+                if (r.top < cur.top) cur.top = r.top;
+                if (r.right > cur.right) cur.right = r.right;
+                if (r.bottom > cur.bottom) cur.bottom = r.bottom;
+            }
+            if ((u32)id > maxid) maxid = (u32)id;
+            any = true;
+        }
+        if (any) disp.monitor_count_active = maxid + 1;
+        if (disp.monitor_count_active < 1) disp.monitor_count_active = 1;
+    }
     if (sw > 0 && sh > 0) own_screen(std::min(sw, kScreenMost), std::min(sh, kScreenMost), dpi);
+    screen_in_monitor();
     const bool other = g_w != screen_w() || g_h != screen_h();
     g_w = screen_w(), g_h = screen_h();
     for (auto& c : all) {
