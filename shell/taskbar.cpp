@@ -515,6 +515,11 @@ RECT tray_rect(int i) { return on_screen(i < tray::on_bar() ? Place{Part::Tray, 
 
 void changed() { InvalidateRect(g_window, nullptr, FALSE); }
 
+RECT quick_rect() { return on_screen({Part::Status}); }
+RECT search_rect() { return on_screen({Part::Search}); }
+RECT clock_rect() { return on_screen({Part::Clock}); }
+void set_alignment(bool middle) { g_middle = middle; place(); changed(); }
+
 static void refresh();
 
 void refresh_now() {
