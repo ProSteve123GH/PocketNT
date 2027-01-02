@@ -188,10 +188,15 @@ u64 the_monitor() {
     u64 m = shm_alloc(0x200);
     s.monitor = handle_alloc(TYPE_MONITOR, m, 0);
     *gp<u32>(m + 0x18) = 1;
+    // Guard: ensure valid monitor dimensions (WPF crashes on empty rect)
+    i32 w = screen_w();
+    i32 h = screen_h();
+    if (w <= 0) w = 1920;  // fallback to reasonable default
+    if (h <= 0) h = 1080;
     for (u64 at : {m + 0x1c, m + 0x2c, s.disp_info + 0x18}) {
         gp<i32>(at)[0] = gp<i32>(at)[1] = 0;
-        gp<i32>(at)[2] = screen_w();
-        gp<i32>(at)[3] = screen_h();
+        gp<i32>(at)[2] = w;
+        gp<i32>(at)[3] = h;
     }
     *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = static_cast<u16>(system_dpi());
     *gp<u32>(s.disp_info) = 1;
@@ -214,7 +219,12 @@ void screen_in_monitor() {
     Shared& s = shared();
     const u64 m = *gp<u64>(s.disp_info + 8);
     *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = static_cast<u16>(system_dpi());
-    for (u64 at : {m + 0x1c, s.disp_info + 0x18}) *gp<Rect>(at) = Rect{0, 0, screen_w(), screen_h()};
+    // Guard: ensure valid monitor dimensions (WPF crashes on empty rect)
+    i32 w = screen_w();
+    i32 h = screen_h();
+    if (w <= 0) w = 1920;  // fallback to reasonable default
+    if (h <= 0) h = 1080;
+    for (u64 at : {m + 0x1c, s.disp_info + 0x18}) *gp<Rect>(at) = Rect{0, 0, w, h};
 }
 
 Rect& work_area() {
