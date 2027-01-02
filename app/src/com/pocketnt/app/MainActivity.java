@@ -88,18 +88,6 @@ public final class MainActivity extends PanelActivity implements ExternalOutput.
     /** The desktop can be seen once something is on it; a black one counts after a while. */
     @Override
     public void onFrame(Bitmap frame) {
-        if (session.external().isActive() && ExternalOutput.mode(this) == ExternalOutput.MODE_EXTEND) {
-            int phoneW = panel != null && panel.getWidth() > 0 ? panel.getWidth() : (frame != null ? Math.max(1, frame.getWidth() / 2) : 0);
-            int phoneH = panel != null && panel.getHeight() > 0 ? panel.getHeight() : (frame != null ? Math.max(1, frame.getHeight()) : 0);
-            if (frame != null) {
-                int w = Math.min(phoneW, frame.getWidth());
-                int h = Math.min(phoneH, frame.getHeight());
-                if (w > 0 && h > 0) {
-                    super.onFrame(Bitmap.createBitmap(frame, 0, 0, w, h));
-                    return;
-                }
-            }
-        }
         super.onFrame(frame);
         if (seen || session.hasShell()) return;
         long now = SystemClock.uptimeMillis();
@@ -286,9 +274,6 @@ public final class MainActivity extends PanelActivity implements ExternalOutput.
                     panel.show(session.link().frame());
                 }
                 onSize();
-            } else if (ExternalOutput.mode(this) == ExternalOutput.MODE_EXTEND) {
-                if (panel != null) panel.post(this::onSize);
-                else onSize();
             }
         });
     }
@@ -507,17 +492,7 @@ public final class MainActivity extends PanelActivity implements ExternalOutput.
             session.displayDpi(configuredDpi());
         if (session.external().isActive()) {
             int extMode = ExternalOutput.mode(this);
-            if (extMode == ExternalOutput.MODE_EXTEND) {
-                int[] phone = desktopSize();
-                int tvW = session.external().rawWidth();
-                if (tvW <= 0) tvW = phone[0];
-                int tvH = session.external().rawHeight();
-                if (tvH <= 0) tvH = phone[1];
-                int combinedW = phone[0] + tvW;
-                int combinedH = Math.max(phone[1], tvH);
-                session.showDesktop(combinedW, combinedH, edge());
-                return;
-            } else if (extMode == ExternalOutput.MODE_MIRROR || extMode == ExternalOutput.MODE_TRANSFER) {
+            if (extMode == ExternalOutput.MODE_MIRROR || extMode == ExternalOutput.MODE_TRANSFER) {
                 session.external().syncSize();
                 if (extMode == ExternalOutput.MODE_MIRROR && panel != null) panel.setFillScreen(false);
                 return;
@@ -1169,15 +1144,23 @@ public final class MainActivity extends PanelActivity implements ExternalOutput.
         String[] externalModeNames = {
                 getString(R.string.display_external_mode_off),
                 getString(R.string.display_external_mode_mirror),
-                getString(R.string.display_external_mode_extend),
                 getString(R.string.display_external_mode_transfer)};
+        final int[] externalModes = {
+                ExternalOutput.MODE_OFF,
+                ExternalOutput.MODE_MIRROR,
+                ExternalOutput.MODE_TRANSFER};
         for (int i = 0; i < externalModeNames.length; i++) {
             RadioButton b = new RadioButton(dlgCtx);
             b.setId(i + 1);
             b.setText(externalModeNames[i]);
             externalModeGroup.addView(b);
         }
-        externalModeGroup.check(ExternalOutput.mode(this) + 1);
+        int currentExternalMode = ExternalOutput.mode(this);
+        int checkedExternalId = 1;
+        for (int i = 0; i < externalModes.length; i++) {
+            if (externalModes[i] == currentExternalMode) checkedExternalId = i + 1;
+        }
+        externalModeGroup.check(checkedExternalId);
         root.addView(externalModeGroup);
 
         TextView externalModeNote = new TextView(dlgCtx);
@@ -1273,7 +1256,10 @@ public final class MainActivity extends PanelActivity implements ExternalOutput.
                     boolean autoExt = autoExternalBox.isChecked();
                     ExternalOutput.setAutoEnabled(this, autoExt);
                     ExternalOutput.setFillEnabled(this, fillExternalBox.isChecked());
-                    ExternalOutput.setMode(this, externalModeGroup.getCheckedRadioButtonId() - 1);
+                    int checkedExternalIdx = externalModeGroup.getCheckedRadioButtonId() - 1;
+                    int selectedExternalMode = checkedExternalIdx >= 0 && checkedExternalIdx < externalModes.length
+                            ? externalModes[checkedExternalIdx] : ExternalOutput.MODE_OFF;
+                    ExternalOutput.setMode(this, selectedExternalMode);
                     Older.theme(MainActivity.this, mode);
                     if (panel != null) panel.typingHeight(typingHeight());
                     if (panel != null) panel.setSmoothWhenZoomed(smooth);
@@ -1285,13 +1271,9 @@ public final class MainActivity extends PanelActivity implements ExternalOutput.
                     turn();
                     if (panel != null) keepClear(panel.getRootWindowInsets());
                     if (session.external().isActive()) {
-                        int newMode = externalModeGroup.getCheckedRadioButtonId() - 1;
+                        int newMode = selectedExternalMode;
                         if (newMode == ExternalOutput.MODE_OFF) {
                             session.external().bringBack();
-                        } else if (newMode == ExternalOutput.MODE_EXTEND) {
-                            session.external().syncSize();
-                            if (panel != null) panel.post(this::onSize); else onSize();
-                            onExternalOutputChanged(true, session.external().displayName(), session.external().targetWidth(), session.external().targetHeight());
                         } else {
                             session.external().syncSize();
                             onExternalOutputChanged(true, session.external().displayName(), session.external().targetWidth(), session.external().targetHeight());
