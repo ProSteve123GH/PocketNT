@@ -215,9 +215,9 @@ void screen_in_monitor() {
     const i32 sw = screen_w(), sh = screen_h();
     const Rect primary{0, 0, sw, sh};
     const u16 dpi = static_cast<u16>(system_dpi());
+    u64 m = *gp<u64>(s.disp_info + 8);  // primary monitor object pointer
     for (u32 i = 0; i < s.monitor_count && i < 2; ++i) {
-        u64 m = s.monitors[i];
-        if (!m) continue;
+        if (!m) break;
         Rect r = primary;
         if (i < d.monitor_count_active) {
             Rect mr = d.monitor_rect[i];
@@ -226,11 +226,12 @@ void screen_in_monitor() {
         *gp<Rect>(m + 0x1c) = r;
         if (i == 0) {
             *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = dpi;
+            *gp<Rect>(s.disp_info + 0x18) = primary;
+            const u64 pm = *gp<u64>(s.disp_info + 8);
+            if (pm) *gp<u16>(pm + 0x3c) = *gp<u16>(pm + 0x3e) = dpi;
         }
+        m = *gp<u64>(m + 0x10);  // next monitor object
     }
-    *gp<Rect>(s.disp_info + 0x18) = primary;
-    const u64 pm = *gp<u64>(s.disp_info + 8);
-    if (pm) *gp<u16>(pm + 0x3c) = *gp<u16>(pm + 0x3e) = dpi;
 }
 
 Rect& work_area() {
