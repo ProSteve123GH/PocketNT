@@ -199,6 +199,16 @@ u64 the_monitor() {
     return s.monitor;
 }
 
+u32 monitor_count() {
+    the_monitor();
+    return 1;
+}
+
+u64 monitor_at(u32 i) {
+    if (i != 0) return 0;
+    return the_monitor();
+}
+
 void screen_in_monitor() {
     the_monitor();
     Shared& s = shared();
