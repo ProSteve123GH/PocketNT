@@ -6,7 +6,6 @@
 #include "startup.hpp"
 #include "packages.hpp"
 #include "programs.hpp"
-#include "settings.hpp"
 #include "taskbar.hpp"
 #include "viewer.hpp"
 #include "wallpaper.hpp"
@@ -392,7 +391,6 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR line, int) {
     if (args && count == 2 && !wcscmp(args[1], L"shutdown")) { ui::end_session(false); return 0; }
     if (args && count == 2 && !wcscmp(args[1], L"restart")) { ui::end_session(true); return 0; }
     // One shell per session: a second one's desktop would lie on top of all windows. Held until this process ends.
-    if (args && count == 2 && !wcscmp(args[1], L"settings")) return settings::show();
     CreateMutexW(nullptr, TRUE, L"Local\\PocketNT.Shell");
     const bool first = GetLastError() != ERROR_ALREADY_EXISTS;
     // edge PIXELS [dark|light]: how much of the left and the right is lost to the round corners of the screen, and the colours.
