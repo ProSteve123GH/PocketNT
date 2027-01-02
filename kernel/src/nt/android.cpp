@@ -5,6 +5,7 @@
 #include <cstring>
 #include <string>
 
+#include "../../../driver/common/status.hpp"
 #include "../fs.hpp"
 #include "../log.hpp"
 #include "../win32k/host.hpp"
@@ -13,49 +14,38 @@
 namespace pn {
 
 NTSTATUS android_ioctl(u32 code, u64 in, u32 in_len, u64 out, u32 out_len, u64& info) {
-    if (code != 0x222000) return st::INVALID_DEVICE_REQUEST;
     info = 0;
+    if (code == phone_status::kIoctlQuery) {
+        if (!out || out_len < sizeof(phone_status::Info)) return st::BUFFER_TOO_SMALL;
+        phone_status::Info copy{};
+        {
+            win32k::UserGuard g;
+            copy = win32k::display().phone;
+        }
+        std::memcpy(gp<void>(out), &copy, sizeof copy);
+        info = sizeof copy;
+        return st::SUCCESS;
+    }
+    if (code != 0x222000) return st::INVALID_DEVICE_REQUEST;
     const std::u16string text(gp<char16_t>(in), in_len / 2);
     const size_t tab = text.find(u'\t');
     if (tab == std::u16string::npos) return st::INVALID_PARAMETER;
     const std::u16string verb = text.substr(0, tab);
     std::string what = narrow(text.substr(tab + 1));
-    if (verb == u"wifi_status") {
-        std::string data;
-        if (!win32k::wifi_status(data)) return 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
-        win32k::UserGuard g;
-        if (out_len < data.size()) return st::BUFFER_TOO_SMALL;
-        std::memcpy(gp<void>(out), data.data(), info = data.size());
-        return st::SUCCESS;
-    }
-    if (verb == u"bt_status") {
-        std::string data;
-        if (!win32k::bt_status(data)) return 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
-        win32k::UserGuard g;
-        if (out_len < data.size()) return st::BUFFER_TOO_SMALL;
-        std::memcpy(gp<void>(out), data.data(), info = data.size());
-        return st::SUCCESS;
-    }
-    if (verb == u"wifi_networks") {
-        std::string data;
-        if (!win32k::wifi_networks(data)) return 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
-        win32k::UserGuard g;
-        if (out_len < data.size()) { info = data.size(); return st::BUFFER_TOO_SMALL; }
-        std::memcpy(gp<void>(out), data.data(), info = data.size());
-        return st::SUCCESS;
-    }
-    if (verb == u"wifi" || verb == u"bt") {
-        if (verb == u"wifi") {
-            if (what != "on" && what != "off" && what != "toggle" && what != "settings" && what != "scan" &&
-                what.compare(0, 8, "connect\t") != 0)
-                return st::INVALID_PARAMETER;
-        } else {
-            if (what != "on" && what != "off" && what != "toggle" && what != "settings") return st::INVALID_PARAMETER;
-        }
-        const std::string prefix = (verb == u"wifi") ? "wifi " : "bt ";
-        return win32k::tell_display(prefix + what) ? st::SUCCESS : 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
-    }
     if (verb == u"menu") return win32k::tell_display("menu ") ? st::SUCCESS : 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
+    if (verb == u"external" || verb == u"mouse" || verb == u"keyboard" || verb == u"awake" || verb == u"status") {
+        return win32k::tell_display(narrow(verb) + " ") ? st::SUCCESS : 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
+    }
+    if (verb == u"settings") {
+        if (what != "internet" && what != "bluetooth" && what != "nfc" && what != "battery_saver" && what != "sound")
+            return st::INVALID_PARAMETER;
+        return win32k::tell_display("settings " + what) ? st::SUCCESS : 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
+    }
+    if (verb == u"brightness") {
+        if (what.empty() || what.size() > 3 || !std::all_of(what.begin(), what.end(), [](char c) { return c >= '0' && c <= '9'; }))
+            return st::INVALID_PARAMETER;
+        return win32k::tell_display("brightness " + what) ? st::SUCCESS : 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;
+    }
     if (verb == u"taskbar") {  // where its button for the app's menu is, a number
         if (what.empty() || what.size() > 4 || !std::all_of(what.begin(), what.end(), [](char c) { return c >= '0' && c <= '9'; })) return st::INVALID_PARAMETER;
         return win32k::tell_display("taskbar " + what) ? st::SUCCESS : 0xC00000A3 /* STATUS_DEVICE_NOT_READY */;

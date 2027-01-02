@@ -30,6 +30,9 @@ inline const char16_t *text_in(unsigned lcid, Text t) {
     case 0x0C: switch (t) {
 #include "texts/fr.inc"
     } break;
+    case 0x0D: switch (t) {
+#include "texts/he.inc"
+    } break;
     case 0x10: switch (t) {
 #include "texts/it.inc"
     } break;

@@ -46,11 +46,12 @@ find "$OUT" -name '*.build' -size 0 -delete
 same=0 other=0
 : >"$OUT/summary.txt"
 for n in "${names[@]}"; do
-    timeout -k 5 60 cmd.exe //c "C:\\t\\$n.cmd" >"$OUT/$n.raw" 2>&1 </dev/null
+    # Windows' own find and sort, and not Git's.
+    timeout -k 5 60 env PATH="/c/Windows/System32:/c/Windows:$PATH" cmd.exe //c "C:\\t\\$n.cmd" >"$OUT/$n.raw" 2>&1 </dev/null
     code=$?
     { tr -d '\r' <"$OUT/$n.raw"; echo "[exit $code]"; } >"$OUT/$n.out"
     rm "$OUT/$n.raw"
-    if diff -a -u "tests/guest/$n.expected" "$OUT/$n.out" >"$OUT/$n.diff"; then
+    if diff -a -u --strip-trailing-cr "tests/guest/$n.expected" "$OUT/$n.out" >"$OUT/$n.diff"; then
         same=$((same + 1))
         echo "same   $n" | tee -a "$OUT/summary.txt"
         rm "$OUT/$n.diff"

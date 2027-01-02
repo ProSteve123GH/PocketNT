@@ -97,17 +97,14 @@ final class Link {
         /** A program records sound. */
         default void onRecording() { }
 
+        /** A program uses the camera. */
+        default void onCamera() { }
+
         /** A program needs the screen to stay on, as for a video, or no more. */
         default void onStayAwake(boolean on) { }
 
         /** The user wants the app's menu, or a file, or a web address, opened or shared by an app. */
         default void onHandOver(String verb, String what) { }
-
-        /** Wi-Fi status line (without the leading "W "). */
-        default void wifiStatus(String line) { }
-
-        /** Bluetooth status line (without the leading "L "). */
-        default void bluetoothStatus(String line) { }
 
         /** Windows was shut down, or is to start again. */
         default void onEnded(boolean restart) { }
@@ -169,6 +166,11 @@ final class Link {
             height = h;
         }
         send(hello());
+    }
+
+    /** Whether this picture is as large as was asked for. A window that cannot be sized may need more, and a game may have set less. */
+    synchronized boolean fits(Bitmap picture) {
+        return picture.getWidth() >= width && picture.getHeight() >= height;
     }
 
     private synchronized String hello() {
@@ -328,7 +330,7 @@ final class Link {
             stale[i].setEmpty();
         }
         ringAt = 0;
-        frame = ring[0];
+        frame = null;
     }
 
     private static Bitmap blank(int w, int h) {
@@ -439,7 +441,8 @@ final class Link {
                 break;
             }
             case 'a':
-                listener.onRecording();
+                if (numbers(line)[0] == 2) listener.onCamera();
+                else listener.onRecording();
                 break;
             case 'y':
                 listener.onStayAwake(numbers(line)[0] != 0);
@@ -497,7 +500,7 @@ final class Link {
 
     /** Copies a part of the shared frame into a free bitmap of the triple-buffered ring, and shows it. */
     private void copy(int x, int y, int w, int h) {
-        if (raw == null || frame == null || w <= 0 || h <= 0) return;
+        if (raw == null || w <= 0 || h <= 0) return;
         final boolean fullRgba = rgba && stride == frameW
                 && ((x == 0 && y == 0 && w == frameW && h == frameH) || (long) w * h * 2 >= (long) frameW * frameH);
         Rect changed = fullRgba ? new Rect(0, 0, frameW, frameH) : new Rect(x, y, x + w, y + h);
@@ -649,25 +652,17 @@ final class Link {
         send("t " + s.replace("\n", ""));
     }
 
-    /** The phone has another network now, or a VPN has come or gone. */
-    void networkChanged(long network) {
-        send("N " + network);
+    /** The phone has another network now, or a VPN has come or gone. The gateway is an IPv4 address, or empty. */
+    void networkChanged(long network, String gateway) {
+        send("N " + network + " " + gateway);
     }
 
     void battery(int state) {
         send("B " + state);
     }
 
-    void wifiStatus(String line) {
-        send("W " + line);
-    }
-
-    void wifiNetworks(String line) {
-        send("V " + line);
-    }
-
-    void bluetoothStatus(String line) {
-        send("L " + line);
+    void phoneStatus(String line) {
+        send("S " + line);
     }
 
     /** What a game controller has pressed, see Gamepads. */

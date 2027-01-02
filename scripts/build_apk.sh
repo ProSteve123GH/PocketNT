@@ -58,8 +58,9 @@ cp "$ROOT/build/android/pntvk" "$OUT/apk/lib/arm64-v8a/libpntvk.so"
 [[ -f "$ROOT/build/android/libpntbuf.so" ]] && cp "$ROOT/build/android/libpntbuf.so" "$OUT/apk/lib/arm64-v8a/libpntbuf.so"
 cp "$ROOT/build/android/pntvideo" "$OUT/apk/lib/arm64-v8a/libpntvideo.so"
 cp "$ROOT/build/android/pntsound" "$OUT/apk/lib/arm64-v8a/libpntsound.so"
+cp "$ROOT/build/android/pntcamera" "$OUT/apk/lib/arm64-v8a/libpntcamera.so"
 cp "$ROOT/build/android/pntsetup" "$OUT/apk/lib/arm64-v8a/libpntsetup.so"
-for f in pntshell.exe pnt{d3d,audio,sxs,ui,gl,vk,video}{,64,32}.dll; do
+for f in pntshell.exe pnt{d3d,audio,camera,mf,devenum,capture,sxs,ui,gl,vk,video}{,64,32}.dll; do
   [[ -f "$ROOT/build/guest/$f" ]] && cp "$ROOT/build/guest/$f" "$OUT/apk/assets/"
 done
 if ls "$OUT"/apk/assets/*.dll >/dev/null 2>&1; then "$ROOT/scripts/check_files.py" "$OUT"/apk/assets/*.{dll,exe}; fi

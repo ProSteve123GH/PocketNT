@@ -1,5 +1,4 @@
 // Data that win32k shares with user32: SHAREDINFO and what it points at.
-#include <cstdlib>
 #include <cstring>
 
 #include "../boot.hpp"
@@ -32,6 +31,7 @@ void fill_code_page_tables(u64 psi) {
 }
 
 constexpr u32 kMaxHandles = 0x8000;
+constexpr u32 kProcessHandles = 10000;  // USERProcessHandleQuota
 constexpr u64 kDispInfoSize = 0x1000;
 
 struct Shared {
@@ -42,8 +42,10 @@ struct Shared {
     u64 desk_plain = 0;  // the same without composition, see show_composition
     u32 next_handle = 1;  // index 0 is never used: a null handle
     svector<u32> free_handles;
-    u64 monitors[2] = {0, 0};  // monitor handles
-    u32 monitor_count = 0;
+    svector<u32> charged;  // for each handle the process that it counts for, or 0
+    smap<u32, u32> counts;  // of each process
+    bool told_full = false;
+    u64 monitor = 0;  // the one monitor's handle
     Shared() {
         server_info = shm_alloc(srv::Size);
         disp_info = shm_alloc(kDispInfoSize);
@@ -76,18 +78,43 @@ u64 heap_base() { return g_session_base; }
 u64 heap_alloc(u64 size) { return shm_alloc(size); }
 void heap_free(u64 p) { shm_free(p); }
 
+// What fills the table: it says so once, for the log of who reports it.
+static void tell_full(Shared& s, u32 pid) {
+    if (s.told_full) return;
+    s.told_full = true;
+    static constexpr const char* kNames[] = {"free", "windows", "menus", "cursors and icons"};
+    u32 mine[256] = {}, all[256] = {};
+    for (u32 i = 1; i < s.next_handle; ++i) {
+        const u8 type = *gp<u8>(s.handles + u64(i) * he::Size + he::bType);
+        ++all[type];
+        if (i < s.charged.size() && pid && s.charged[i] == pid) ++mine[type];
+    }
+    std::string text;
+    for (u32 t = 1; t < 256; ++t)
+        if (all[t]) text += ", " + std::to_string(mine[t]) + " of " + std::to_string(all[t]) + " " + (t < 4 ? kNames[t] : "of type " + std::to_string(t));
+    logf("[win32k] no more user handles for this program, which has%s", text.empty() ? " none" : text.c_str() + 1);
+}
+
+// 0 if there is no room: for the process, or for anybody.
 u64 handle_alloc(u8 type, u64 obj, u32 owner_tid) {
     UserGuard g;
     Shared& s = shared();
     u32 i;
+    const u32 pid = owner_tid ? current_pid() : 0;
+    const auto count = pid ? s.counts.find(pid) : s.counts.end();
+    if ((count != s.counts.end() && count->second >= kProcessHandles) || (s.free_handles.empty() && s.next_handle >= kMaxHandles)) {
+        tell_full(s, pid);
+        return 0;
+    }
     if (!s.free_handles.empty()) {
         i = s.free_handles.back();
         s.free_handles.pop_back();
     } else {
-        if (s.next_handle >= kMaxHandles) fatal("win32k: out of user handles");
         i = s.next_handle++;
         *gp<u64>(s.server_info + srv::cHandleEntries) = s.next_handle;
     }
+    if (s.charged.size() <= i) s.charged.resize(i + 1);
+    if ((s.charged[i] = pid)) ++s.counts[pid];
     u64 e = s.handles + u64(i) * he::Size;
     u16 uniq = static_cast<u16>((*gp<u16>(e + he::wUniq) + 1) & 0x7FFF);
     if (!uniq) uniq = 1;
@@ -134,6 +161,10 @@ void handle_free(u64 h) {
     *gp<u8>(e + he::bType) = TYPE_FREE;
     *gp<u64>(e + he::phead) = 0;
     *gp<u64>(e + he::pOwner) = 0;
+    if (const u32 i = h & 0xFFFF; i < s.charged.size() && s.charged[i]) {
+        if (auto it = s.counts.find(s.charged[i]); it != s.counts.end() && !--it->second) s.counts.erase(it);
+        s.charged[i] = 0;
+    }
     s.free_handles.push_back(h & 0xFFFF);
 }
 
@@ -153,85 +184,27 @@ std::vector<u64> handle_objects(u8 type) {
 u64 the_monitor() {
     UserGuard g;
     Shared& s = shared();
-    if (s.monitor_count) return s.monitors[0];
-    const char* env = std::getenv("POCKETNT_MONITORS");
-    bool two = env && std::strcmp(env, "2") == 0;
-    u64 m0 = shm_alloc(0x200);
-    s.monitors[0] = handle_alloc(TYPE_MONITOR, m0, 0);
-    *gp<u64>(m0 + 0x10) = 0;
-    *gp<u32>(m0 + 0x18) = 1;  // primary
-    for (u64 at : {m0 + 0x1c, m0 + 0x2c}) {
+    if (s.monitor) return s.monitor;
+    u64 m = shm_alloc(0x200);
+    s.monitor = handle_alloc(TYPE_MONITOR, m, 0);
+    *gp<u32>(m + 0x18) = 1;
+    for (u64 at : {m + 0x1c, m + 0x2c, s.disp_info + 0x18}) {
         gp<i32>(at)[0] = gp<i32>(at)[1] = 0;
         gp<i32>(at)[2] = screen_w();
         gp<i32>(at)[3] = screen_h();
     }
-    *gp<u16>(m0 + 0x3c) = *gp<u16>(m0 + 0x3e) = static_cast<u16>(system_dpi());
-    if (two) {
-        u64 m1 = shm_alloc(0x200);
-        s.monitors[1] = handle_alloc(TYPE_MONITOR, m1, 0);
-        s.monitor_count = 2;
-        // link m0 -> m1
-        *gp<u64>(m0 + 0x10) = m1;
-        *gp<u64>(m1 + 0x10) = 0;
-        *gp<u32>(m1 + 0x18) = 0;  // secondary
-        for (u64 at : {m1 + 0x1c, m1 + 0x2c}) {
-            gp<i32>(at)[0] = gp<i32>(at)[1] = 0;
-            gp<i32>(at)[2] = screen_w();
-            gp<i32>(at)[3] = screen_h();
-        }
-        *gp<u16>(m1 + 0x3c) = *gp<u16>(m1 + 0x3e) = static_cast<u16>(system_dpi());
-        *gp<u32>(s.disp_info) = 2;
-    } else {
-        s.monitor_count = 1;
-        s.monitors[1] = 0;
-        *gp<u32>(s.disp_info) = 1;
-    }
-    for (u64 at : {s.disp_info + 0x18}) {
-        gp<i32>(at)[0] = gp<i32>(at)[1] = 0;
-        gp<i32>(at)[2] = screen_w();
-        gp<i32>(at)[3] = screen_h();
-    }
-    *gp<u64>(s.disp_info + 8) = m0;   // primary
-    *gp<u64>(s.disp_info + 0x10) = m0; // first
-    return s.monitors[0];
-}
-
-u32 monitor_count() {
-    the_monitor();
-    return shared().monitor_count;
-}
-
-u64 monitor_at(u32 i) {
-    the_monitor();
-    Shared& s = shared();
-    if (i >= s.monitor_count) return 0;
-    return s.monitors[i];
+    *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = static_cast<u16>(system_dpi());
+    *gp<u32>(s.disp_info) = 1;
+    *gp<u64>(s.disp_info + 8) = *gp<u64>(s.disp_info + 0x10) = m;
+    return s.monitor;
 }
 
 void screen_in_monitor() {
     the_monitor();
     Shared& s = shared();
-    Display& d = display();
-    const i32 sw = screen_w(), sh = screen_h();
-    const Rect primary{0, 0, sw, sh};
-    const u16 dpi = static_cast<u16>(system_dpi());
-    u64 m = *gp<u64>(s.disp_info + 8);  // primary monitor object pointer
-    for (u32 i = 0; i < s.monitor_count && i < 2; ++i) {
-        if (!m) break;
-        Rect r = primary;
-        if (i < d.monitor_count_active) {
-            Rect mr = d.monitor_rect[i];
-            if (mr.right > mr.left && mr.bottom > mr.top) r = mr;
-        }
-        *gp<Rect>(m + 0x1c) = r;
-        if (i == 0) {
-            *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = dpi;
-            *gp<Rect>(s.disp_info + 0x18) = primary;
-            const u64 pm = *gp<u64>(s.disp_info + 8);
-            if (pm) *gp<u16>(pm + 0x3c) = *gp<u16>(pm + 0x3e) = dpi;
-        }
-        m = *gp<u64>(m + 0x10);  // next monitor object
-    }
+    const u64 m = *gp<u64>(s.disp_info + 8);
+    *gp<u16>(m + 0x3c) = *gp<u16>(m + 0x3e) = static_cast<u16>(system_dpi());
+    for (u64 at : {m + 0x1c, s.disp_info + 0x18}) *gp<Rect>(at) = Rect{0, 0, screen_w(), screen_h()};
 }
 
 Rect& work_area() {
@@ -241,17 +214,10 @@ Rect& work_area() {
 
 // NtUserGetHDevName(hmonitor, WCHAR[32])
 NTSYS(NtUserGetHDevName) {
-    if (c.arg(0) == monitor_at(0) && c.arg(1)) {
-        static const char16_t name[] = u"\\\\.\\DISPLAY1\\Monitor0";
-        std::memcpy(gp<void>(c.arg(1)), name, sizeof name);
-        return 1;
-    }
-    if (monitor_count() >= 2 && c.arg(0) == monitor_at(1) && c.arg(1)) {
-        static const char16_t name[] = u"\\\\.\\DISPLAY1\\Monitor1";
-        std::memcpy(gp<void>(c.arg(1)), name, sizeof name);
-        return 1;
-    }
-    return 0;
+    static const char16_t name[] = u"\\\\.\\DISPLAY1";
+    if (c.arg(0) != the_monitor() || !c.arg(1)) return 0;
+    std::memcpy(gp<void>(c.arg(1)), name, sizeof name);
+    return 1;
 }
 
 NTSTATUS user_connect(u64 info, u32 size) {

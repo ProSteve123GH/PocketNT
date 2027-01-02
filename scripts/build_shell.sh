@@ -11,7 +11,7 @@ build() {
 zig c++ -std=c++20 -target $1-windows-gnu -O2 -s -fno-exceptions -fno-rtti -municode -Wl,--subsystem,windows \
     -DUNICODE -D_UNICODE \
     -Wall -Wno-unused-parameter -Wno-missing-field-initializers -Wno-cast-function-type -Wno-pragma-pack \
-    -o build/guest/pntshell$2.exe shell/*.cpp build/guest/rc/pntshell.rc -luser32 -lgdi32 -lshell32 -lole32 -luuid -ladvapi32 -lwindowscodecs -lversion -lcomctl32 -lshlwapi -lsecur32 -lnetapi32
+    -o build/guest/pntshell$2.exe shell/*.cpp build/guest/rc/pntshell.rc -luser32 -lgdi32 -lshell32 -lole32 -luuid -ladvapi32 -lwindowscodecs -lversion -lcomctl32 -lshlwapi -lsecur32 -lnetapi32 -liphlpapi
 rm -f build/guest/pntshell$2.pdb
 echo "[shell] build/guest/pntshell$2.exe"
 }
