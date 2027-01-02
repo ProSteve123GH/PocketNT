@@ -925,7 +925,7 @@ final class Session implements Link.Listener {
                 return;
             }
             if (verb.equals("settings")) {
-                session.link().start("pntshell.exe settings");
+                link().start("pntshell.exe settings");
                 return;
             }
             if (verb.equals("x86")) {
