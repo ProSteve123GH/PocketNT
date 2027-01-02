@@ -168,11 +168,11 @@ std::string cp_from_utf16(u32 cp, const std::u16string& text) {
 
 const Language& installed_language() {
     static const Language kLanguages[] = {
-        {u"ar-SA", 0x401, 1256, 720}, {u"bg-BG", 0x402, 1251, 866}, {u"cs-CZ", 0x405, 1250, 852},
+        {u"ar-SA", 0x401, 1256, 720, u"Segoe UI", "segoeui.ttf"}, {u"bg-BG", 0x402, 1251, 866}, {u"cs-CZ", 0x405, 1250, 852},
         {u"da-DK", 0x406, 1252, 850}, {u"de-DE", 0x407, 1252, 850}, {u"el-GR", 0x408, 1253, 737},
         {u"en-GB", 0x809, 1252, 850}, {u"es-ES", 0xC0A, 1252, 850}, {u"es-MX", 0x80A, 1252, 850},
         {u"et-EE", 0x425, 1257, 775}, {u"fi-FI", 0x40B, 1252, 850}, {u"fr-CA", 0xC0C, 1252, 850},
-        {u"fr-FR", 0x40C, 1252, 850}, {u"he-IL", 0x40D, 1255, 862}, {u"hr-HR", 0x41A, 1250, 852},
+        {u"fr-FR", 0x40C, 1252, 850}, {u"he-IL", 0x40D, 1255, 862, u"Segoe UI", "segoeui.ttf"}, {u"hr-HR", 0x41A, 1250, 852},
         {u"hu-HU", 0x40E, 1250, 852}, {u"it-IT", 0x410, 1252, 850},
         {u"ja-JP", 0x411, 932, 932, u"Yu Gothic UI", "yugothm.ttc"},
         {u"ko-KR", 0x412, 949, 949, u"Malgun Gothic", "malgun.ttf"}, {u"lt-LT", 0x427, 1257, 775},

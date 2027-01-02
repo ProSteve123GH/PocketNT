@@ -610,6 +610,7 @@ static const std::vector<std::shared_ptr<FontFile>>& script_fonts() {
     static const auto& fonts = *new std::vector<std::shared_ptr<FontFile>>([] {
         std::vector<std::shared_ptr<FontFile>> v;
         for (const char* n : {"leelawui.ttf", "nirmala.ttc", "msyh.ttc", "malgun.ttf", "yugothm.ttc", "msjh.ttc", "seguisym.ttf",
+                              "segoeui.ttf", "tahoma.ttf", "arial.ttf",
                               "ebrima.ttf", "gadugi.ttf", "mmrtext.ttf", "himalaya.ttf", "monbaiti.ttf", "msyi.ttf", "taile.ttf",
                               "ntailu.ttf", "phagspa.ttf", "javatext.ttf", "mvboli.ttf"})
             if (auto f = load(n, 0)) v.push_back(f);
