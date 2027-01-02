@@ -19,6 +19,8 @@ This page is about phones and tablets. The keys, the clipboard and the files on 
 | four fingers, up or down | the window larger or smaller |
 | tap with four fingers | the notification area |
 
+For drawing and for marking text, turn on **One finger draws and drags, two fingers scroll** in the menu, **Display**.
+
 Three and four fingers work while the picture is not zoomed, and only where Android does not take them for itself: many phones
 make a screenshot with three. Their settings can turn that off.
 
@@ -78,9 +80,9 @@ In editors that support paragraph direction, **Ctrl+Right Shift** sets the parag
 Ctrl+Right Shift / Ctrl+Left Shift only reach the program, so they set the paragraph direction and the keyboard
 stays as it is. PocketNT shows the keyboard name after each switch.
 
-*Mouse and trackpad for Windows only* is in the menu while one is connected. Android then keeps no gestures and no edges of the screen for
-itself, and the pointer is the one of the virtual mouse. Choose it again to go back. Games that keep the mouse in their window need this; a
-finger can still tap outside of it.
+*Capture mouse* in the menu gives a mouse or trackpad to Windows alone. Android then keeps no gestures and no edges of the screen for
+itself, and the pointer is the one of the virtual mouse. Touch the screen or the menu button of the taskbar to open the menu, and choose it again to go back. Games that keep
+the mouse in their window get this by themselves, and so does an external display. *Pointer speed* is in the same menu.
 
 *Keyboard with keys for Windows only* is there too while such a keyboard is connected. Its letters then go to Windows at once, and never to Android's
 input method. Without it, an input method that makes characters of several letters gets them first, with Backspace, Esc and the arrows, and a tap of
@@ -207,6 +209,17 @@ programs that were not made for Android. Its source is public, and every release
 
 What the app asks Android for: the network, notifications while Windows runs, the microphone when a program records, and all files only if you choose *Phone storage*.
 Since 0.2.7 it cannot install other apps, not even its own updates.
+
+## When a browser or a virus scanner warns
+
+Some virus scanners report the APK, and a browser may then delete it after the download. PocketNT carries drivers for Windows of its own, and some scanners take
+unknown Windows files inside an app for suspicious. The reports that we have seen have general names, such as *Gen:Variant* or *ml* for machine learning, and most of
+them come from one scanner that several products use.
+
+- Take the file only from the [releases on GitHub](https://github.com/everettjf/PocketNT/releases), and compare its SHA-256 with the one that GitHub shows there. If it
+  is another one, do not install it.
+- Please [tell us](https://github.com/everettjf/PocketNT/issues) which program warned, on which device, and its exact words. We report false alarms to the makers.
+- Do not turn your virus scanner off for PocketNT. You can also build the app yourself from the source.
 
 ## New versions
 
