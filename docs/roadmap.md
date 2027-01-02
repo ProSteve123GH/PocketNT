@@ -365,7 +365,7 @@ there are four habits, in every version:
    minutes: does one end, how much memory does it take, how fast is it. First on the Pixel 10 Pro, then on the Pixel 6, and in part with other languages of
    Windows and as on older phones.
 3. **Fewer changes at a time.** What every program depends on, such as processes, threads, memory, waiting and window messages, is changed early in a version, each
-   change by itself, and only a few in one version. Each repair brings a test. Volunteers try a version for a day before it is published.
+   change by itself, and only a few in one version. Each repair brings a test. A version is published as soon as our own tests pass.
 4. **The most frequent first.** Calls that are not there yet are counted over all logs that people send, and those that most programs make come first. A table of
    a fixed size that is full refuses one request, and no longer ends a program.
 
@@ -423,11 +423,14 @@ Found while 0.6.5 was made:
 - KuGou Music 20 starts all its processes and then does not answer ([#1465](https://github.com/everettjf/PocketNT/issues/1465)); Huorong's store and Winhance stay white ([#1301](https://github.com/everettjf/PocketNT/issues/1301)).
 - Horizon Chase Turbo (x86, Unity with Mono) ends by illegal instructions in the code that Mono makes ([#1466](https://github.com/everettjf/PocketNT/issues/1466)).
 - RTCV's x64 .NET part that is loaded into pcsx2 ends with a `MarshalDirectiveException` ([#1046](https://github.com/everettjf/PocketNT/issues/1046)).
+- Metrolist ends at its start, as `ColorPrevalence` of the window manager is not in the registry ([#1489](https://github.com/everettjf/PocketNT/issues/1489)).
+- KakaoTalk ends in its own memory allocator after about two minutes ([#1486](https://github.com/everettjf/PocketNT/issues/1486)). Downloads in a browser are slow for one user; the cause is not known ([#1483](https://github.com/everettjf/PocketNT/issues/1483)).
 - WPS, Feishu and Doubao at the same time: whether the larger table of 0.6.5 was enough ([#1464](https://github.com/everettjf/PocketNT/issues/1464)).
 - Printing: the spooler ends as it cannot open `SwDevice`, and the files of *Microsoft Print to PDF* are not there ([#969](https://github.com/everettjf/PocketNT/issues/969)).
 
 Pull requests that came too late for 0.6.5, to be merged early in this version: a mapped file is not cut ([#1454](https://github.com/everettjf/PocketNT/pull/1454)), the pointer on an external display
-without drawing the desktop again ([#1317](https://github.com/everettjf/PocketNT/pull/1317)), and, as an experiment, OpenGL 3.3 in place of Vulkan ([#1438](https://github.com/everettjf/PocketNT/pull/1438)).
+without drawing the desktop again ([#1317](https://github.com/everettjf/PocketNT/pull/1317)), and, as an experiment, OpenGL 3.3 in place of Vulkan ([#1438](https://github.com/everettjf/PocketNT/pull/1438)). Also [#1484](https://github.com/everettjf/PocketNT/pull/1484) and
+[#1485](https://github.com/everettjf/PocketNT/pull/1485).
 
 ## 0.6.7: Games, Vulkan and Steam
 
